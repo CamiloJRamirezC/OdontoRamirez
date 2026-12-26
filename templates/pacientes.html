@@ -1,10 +1,11 @@
 {% extends "base.html" %}{% block titulo %}Pacientes{% endblock %}
 {% block contenido %}
 <div class="encabezado"><h1>{{ 'Pacientes archivados' if archivados else 'Pacientes' }}</h1><a class="boton" href="{{ url_for('pacientes.nuevo') }}">Nuevo paciente</a></div>
-<form class="buscador" role="search"><input type="search" name="q" value="{{ q }}" placeholder="Nombre, cédula o teléfono" aria-label="Buscar paciente" {{ 'autofocus' if q }}>{% if archivados %}<input type="hidden" name="archivados" value="1">{% endif %}<button class="boton claro">Buscar</button></form>
+<form class="buscador" role="search"><input type="search" name="q" value="{{ q }}" placeholder="Nombre, cédula o teléfono" aria-label="Buscar paciente" {{ 'autofocus' if q }}>{% if profs|length > 1 %}<select name="medico" data-enviar-al-cambiar aria-label="Médico tratante" style="margin:0;width:auto;max-width:40%"><option value="">Todos los médicos</option>{% for x in profs %}<option value="{{ x.id }}" {{ 'selected' if x.id == medico }}>{{ x.nombre }}</option>{% endfor %}</select>{% endif %}{% if archivados %}<input type="hidden" name="archivados" value="1">{% endif %}<button class="boton claro">Buscar</button></form>
 <section class="tarjeta">
-  {% if pacientes %}<ul class="lista">{% for p in pacientes %}<li><a class="grande" href="{{ url_for('pacientes.ficha', pid=p.id) }}"><span><strong>{{ p.apellido }}, {{ p.nombre }}</strong><br><span class="nota">{{ [p.nacimiento|edad, p.telefono]|select|join(' · ') }}</span></span><span class="nota num">{{ p.cedula }}</span></a></li>{% endfor %}</ul>
+  {% if pacientes %}<ul class="lista">{% for p in pacientes %}<li><a class="grande" href="{{ url_for('pacientes.ficha', pid=p.id) }}"><span><strong>{{ p.apellido }}, {{ p.nombre }}</strong><br><span class="nota">{{ [p.nacimiento|edad, p.telefono, medicos.get(p.tratante_id) if profs|length > 1]|select|join(' · ') }}</span></span><span class="nota num">{{ p.cedula }}</span></a></li>{% endfor %}</ul>
   {% if total > pacientes|length %}<p class="nota">Se muestran {{ pacientes|length }} de {{ total }}. Buscá por nombre para acotar.</p>{% endif %}
+  {% elif medico and not q %}<p class="vacio">Este médico todavía no tiene pacientes a cargo.</p>
   {% elif q %}<p class="vacio">No hay pacientes que coincidan con «{{ q }}». <a href="{{ url_for('pacientes.nuevo') }}">Registrar uno nuevo</a></p>
   {% else %}<p class="vacio">{{ 'No hay pacientes archivados.' if archivados else 'Todavía no hay pacientes. Registrá el primero con el botón de arriba.' }}</p>{% endif %}
 </section>

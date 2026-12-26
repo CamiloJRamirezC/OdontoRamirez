@@ -7,9 +7,8 @@
   <div class="fila"><label>Dirección<input name="direccion" value="{{ cons.direccion }}"></label><label>Ciudad<input name="ciudad" value="{{ cons.ciudad }}"></label></div>
   <div class="fila"><label>Teléfono<input name="telefono" type="tel" value="{{ cons.telefono }}"></label><label>Correo<input name="correo" type="email" value="{{ cons.correo }}"></label><label>RUC<input name="ruc" value="{{ cons.ruc }}"></label></div>
 </section>
-<section class="tarjeta"><h2>Horario de atención</h2><p class="nota">La agenda propone turnos dentro de estos horarios. Dejá vacío lo que no se atiende.</p>
-  <div class="tabla"><table><tbody>{% for dia in DIAS %}{% set i = loop.index0 %}<tr><td>{{ dia|capitalize }}</td>
-    {% for n in (1, 2) %}{% set t = horario[i][n-1] if horario[i]|length >= n else '' %}<td style="min-width:225px"><div style="display:flex;gap:.3rem;align-items:center"><input type="time" name="d{{ i }}_{{ n }}a" value="{{ t[:5] }}" aria-label="{{ dia }}, turno {{ n }}, desde" style="margin:0"><span>a</span><input type="time" name="d{{ i }}_{{ n }}b" value="{{ t[6:] }}" aria-label="{{ dia }}, turno {{ n }}, hasta" style="margin:0"></div></td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+<section class="tarjeta"><h2>Horario del consultorio</h2><p class="nota">La agenda propone turnos dentro de estos horarios. Dejá vacío lo que no se atiende. Si un médico tiene otro horario, se carga en <a href="{{ url_for('usuarios.medicos') }}">Médicos</a>.</p>
+  {{ m.horario_semana(horario, DIAS) }}
 </section>
 <section class="tarjeta"><h2>Seguridad</h2>
   <label>Cerrar la sesión después de estos minutos sin uso<input name="inactividad" inputmode="numeric" value="{{ cons.inactividad }}" style="max-width:8rem"></label>

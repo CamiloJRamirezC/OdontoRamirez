@@ -52,12 +52,22 @@ Al volver la conexión, los cambios se envían desde esa misma pantalla. Si dos 
 
 ## Roles
 
-| | Administrador | Odontólogo | Recepción |
+| | Administrador | Médico | Recepción |
 |---|---|---|---|
 | Datos personales, agenda, presupuestos y pagos | Sí | Sí | Sí |
 | Ficha médica, consultas, odontograma, recetas y certificados | Sí | Sí | — |
 | Caja diaria, gastos y cierre | Sí | — | Sí |
 | Informes, usuarios, respaldos, configuración, registro de accesos | Sí | — | — |
+
+## Varios médicos
+
+En **Médicos → Agregar médico** se carga cada uno con su usuario, registro profesional, especialidad y, si hace falta, su propio horario.
+
+- **Agenda:** una columna por médico, con su color. Cada médico abre en la suya y puede ver la de todos. Dos médicos pueden atender a la misma hora; uno solo no puede tener dos citas superpuestas.
+- **Pacientes:** cada uno puede tener un médico tratante, y la lista se filtra por médico. La historia clínica es compartida: todos los médicos ven todas las fichas, y queda registrado quién las vio.
+- **Documentos:** salen con el nombre y registro del médico elegido.
+- **Informes:** citas atendidas, tratamientos aceptados y cobrado por cada médico.
+- Si un médico deja de atender, se desactiva su usuario: sus consultas y pacientes se conservan.
 
 ## Seguridad y respaldos
 

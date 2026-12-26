@@ -94,7 +94,7 @@
   function pintarHistorial() {
     histo.replaceChildren(...vista.historial.filter((h) => !pieza || !$("#solo-pieza").checked || h.pieza === pieza).map((h) => {
       const tr = el("tr");
-      [["Fecha", h.fecha.split("-").reverse().join("/")], ["Pieza", h.pieza], ["Registro", h.que + (h.superficies ? ", " + h.superficies : "") + (h.nota ? " — " + h.nota : "")], ["Estado", h.estado], ["Profesional", h.profesional]]
+      [["Fecha", h.fecha.split("-").reverse().join("/")], ["Pieza", h.pieza], ["Registro", h.que + (h.superficies ? ", " + h.superficies : "") + (h.nota ? " — " + h.nota : "")], ["Estado", h.estado], ["Médico", h.profesional]]
         .forEach(([l, v]) => { const td = el("td", { textContent: v }); td.dataset.l = l; if (l === "Estado" && v) td.className = "t-" + h.clase; tr.append(td); });
       return tr;
     }));

@@ -9,6 +9,7 @@ from flask import Blueprint, abort, flash, g, redirect, render_template, request
 
 import cifrado
 import db
+import usuarios
 from comun import ahora, auditar, fecha_corta, fusionar, hoy, leer_fecha, puede, requiere, texto
 
 bp = Blueprint("pacientes", __name__)
@@ -33,7 +34,7 @@ def normalizar(t):
 
 def _abrir(fila, con_medico=False):
     p = {**{k: "" for k in PERSONALES}, **cifrado.descifrar(fila["datos"], "pacientes")}
-    p.update({k: fila[k] for k in ("id", "uuid", "activo", "ejemplo", "creado", "actualizado")})
+    p.update({k: fila[k] for k in ("id", "uuid", "activo", "ejemplo", "creado", "actualizado", "tratante_id")})
     p["completo"] = f"{p['nombre']} {p['apellido']}".strip()
     if con_medico:
         p["medico"] = {**{k: "" for k in MEDICOS}, **(cifrado.descifrar(fila["medico"], "medico") or {})}
@@ -110,13 +111,27 @@ def cedula_repetida(cedula, excepto=None):
     return next((p for p in todos(activos=False) if p["id"] != excepto and re.sub(r"\W", "", p["cedula"]) == clave), None)
 
 
-def crear(datos, medico=None, uid=None, ejemplo=0):
+def tratante_del_formulario(vigente=None):
+    """Id del médico tratante elegido, o None. Se acepta el que ya tenía aunque hoy no atienda."""
+    elegido = request.form.get("tratante", 0, int)
+    if not elegido or elegido == vigente:
+        return elegido or None
+    return usuarios.profesional(elegido)["id"]
+
+
+def cambiar_tratante(pid, tratante_id):
+    if db.ejecutar("UPDATE pacientes SET tratante_id=? WHERE id=? AND tratante_id IS NOT ?", (tratante_id, pid, tratante_id)):
+        nombre = db.valor("SELECT nombre FROM usuarios WHERE id=?", (tratante_id,), "ninguno")
+        auditar("médico tratante cambiado", pid, nombre)
+
+
+def crear(datos, medico=None, uid=None, ejemplo=0, tratante_id=None):
     d = validar(datos)
     with db.lote():
         repetido = cedula_repetida(d["cedula"])
         if repetido:
             raise ValueError(f"Ya hay un paciente con esa cédula: {repetido['completo']}")
-        pid = db.insertar("pacientes", uuid=uid or str(uuid.uuid4()), ejemplo=ejemplo, creado=ahora(), actualizado=ahora(),
+        pid = db.insertar("pacientes", uuid=uid or str(uuid.uuid4()), ejemplo=ejemplo, tratante_id=tratante_id, creado=ahora(), actualizado=ahora(),
                           datos=cifrado.cifrar(d, "pacientes"), medico=cifrado.cifrar(medico, "medico") if medico else None)
         auditar("paciente creado", pid)
     return pid
@@ -202,8 +217,11 @@ def _avisar_conflictos(conflictos, etiquetas):
 def lista():
     q = request.args.get("q", "").strip()
     archivados = bool(request.args.get("archivados"))
-    encontrados = [p for p in buscar(q, todos(activos=False)) if bool(p["activo"]) != archivados]
-    return render_template("pacientes.html", pacientes=encontrados[:100], total=len(encontrados), q=q, archivados=archivados)
+    medico_id = request.args.get("medico", 0, int)
+    encontrados = [p for p in buscar(q, todos(activos=False)) if bool(p["activo"]) != archivados
+                   and (not medico_id or p["tratante_id"] == medico_id)]
+    return render_template("pacientes.html", profs=usuarios.profesionales(), medico=medico_id,
+                           medicos={u["id"]: u["nombre"] for u in db.consultar("SELECT id, nombre FROM usuarios")}, pacientes=encontrados[:100], total=len(encontrados), q=q, archivados=archivados)
 
 
 @bp.get("/api/pacientes")
@@ -221,13 +239,16 @@ def nuevo():
         try:
             datos = {k: texto(k, largo=500) for k in PERSONALES}
             medico = {k: texto(k) for k in MEDICOS} if puede("clinica") else None
-            pid = crear(datos, medico if medico and any(medico.values()) else None)
+            pid = crear(datos, medico if medico and any(medico.values()) else None, tratante_id=tratante_del_formulario())
             flash("Paciente registrado.", "ok")
             return redirect(url_for("agenda.nueva", paciente=pid) if request.form.get("luego") == "cita"
                             else url_for("pacientes.ficha", pid=pid))
         except ValueError as e:
             flash(str(e), "error")
-    return render_template("paciente_form.html", p=None, f=request.form, base="{}")
+    profs = usuarios.profesionales()
+    sugerido = g.usuario["id"] if g.usuario["atiende"] else (profs[0]["id"] if len(profs) == 1 else 0)
+    return render_template("paciente_form.html", p=None, f=request.form, base="{}", profs=profs,
+                           tratante=request.form.get("tratante", sugerido, int))
 
 
 @bp.get("/pacientes/<int:pid>")
@@ -240,7 +261,7 @@ def ficha(pid):
     for c in citas:
         c["motivo"] = cifrado.descifrar(c["datos"], "citas").get("motivo", "")
     import caja
-    return render_template("ficha.html", p=p, citas=citas, consultas=consultas_de(pid) if puede("clinica") else [],
+    return render_template("ficha.html", p=p, tratante=db.valor("SELECT nombre FROM usuarios WHERE id=?", (p["tratante_id"],), ""), citas=citas, consultas=consultas_de(pid) if puede("clinica") else [],
                            cuenta=caja.cuenta(pid) if puede("presupuestos") else None,
                            CONSULTA=CONSULTA, MEDICOS=MEDICOS, PERSONALES=PERSONALES, seccion="ficha")
 
@@ -255,7 +276,11 @@ def editar(pid):
         formulario = {k: str(request.form.get(k) or "") for k in PERSONALES}
         base = {k: str(v) for k, v in _base().items() if k in PERSONALES}
         try:
-            conflictos = modificar(pid, base, validar(formulario))
+            with db.lote():
+                tratante = tratante_del_formulario(p["tratante_id"])
+                conflictos = modificar(pid, base, validar(formulario))
+                if tratante != p["tratante_id"]:
+                    cambiar_tratante(pid, tratante)
             if not conflictos:
                 flash("Datos guardados.", "ok")
                 return redirect(url_for("pacientes.ficha", pid=pid))
@@ -264,7 +289,11 @@ def editar(pid):
             base = {k: vigente[k] for k in PERSONALES}
         except ValueError as e:
             flash(str(e), "error")
-    return render_template("paciente_form.html", p=p, f=formulario, base=json.dumps(base, ensure_ascii=False))
+    profs = usuarios.profesionales()
+    if p["tratante_id"] and p["tratante_id"] not in {x["id"] for x in profs}:
+        profs += db.consultar("SELECT id, nombre FROM usuarios WHERE id=?", (p["tratante_id"],))
+    return render_template("paciente_form.html", p=p, f=formulario, base=json.dumps(base, ensure_ascii=False), profs=profs,
+                           tratante=request.form.get("tratante", p["tratante_id"] or 0, int))
 
 
 @bp.route("/pacientes/<int:pid>/medico", methods=["GET", "POST"])

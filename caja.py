@@ -93,7 +93,10 @@ def _fecha_caja(valor):
 
 
 def resumen_dia(dia):
-    pagos = db.consultar("SELECT x.*, u.nombre AS cobrador FROM pagos x JOIN usuarios u ON u.id=x.usuario_id WHERE fecha=? ORDER BY x.id", (dia,))
+    pagos = db.consultar(
+        "SELECT x.*, u.nombre AS cobrador, d.nombre AS medico FROM pagos x JOIN usuarios u ON u.id = x.usuario_id "
+        "LEFT JOIN presupuestos p ON p.id = x.presupuesto_id LEFT JOIN usuarios d ON d.id = p.profesional_id "
+        "WHERE x.fecha = ? ORDER BY x.id", (dia,))
     movs = db.consultar("SELECT m.*, u.nombre AS cobrador FROM movimientos m JOIN usuarios u ON u.id=m.usuario_id WHERE fecha=? ORDER BY m.id", (dia,))
     ns = pacientes.nombres({p["paciente_id"] for p in pagos})
     for p in pagos:
@@ -341,7 +344,7 @@ def _form_presupuesto(p, pre):
     elif pre:
         f, items = {**pre, "profesional": pre["profesional_id"], "validez": pre["validez_dias"]}, pre["items"]
     else:
-        f, items = {"fecha": hoy(), "validez": 30, "profesional": g.usuario["id"]}, []
+        f, items = {"fecha": hoy(), "validez": 30, "profesional": g.usuario["id"] if g.usuario["atiende"] else p["tratante_id"]}, []
     return render_template("presupuesto_form.html", p=p, pre=pre, f=f, items=items, profs=usuarios.profesionales(),
                            tratamientos=db.consultar("SELECT * FROM tratamientos WHERE activo=1 ORDER BY nombre"))
 
@@ -436,12 +439,27 @@ def informe(desde, hasta, por):
             categorias[f["categoria"]] = categorias.get(f["categoria"], 0) + f["t"]
         else:
             metodos[f["metodo"]] = metodos.get(f["metodo"], 0) + f["t"]
+    medicos = {}
+
+    def de_medico(consulta, campo, params):
+        for f in db.consultar(consulta, params):
+            medicos.setdefault(f["pid"] or 0, {"citas": 0, "aceptado": 0, "cobrado": 0})[campo] = f["n"]
+
+    de_medico("SELECT profesional_id AS pid, COUNT(*) AS n FROM citas WHERE estado='atendida' AND inicio >= ? AND inicio < ? "
+              "GROUP BY 1", "citas", (desde, hasta + " 24"))
+    de_medico(f"SELECT p.profesional_id AS pid, SUM({TOTAL}) AS n FROM presupuestos p WHERE p.estado='aceptado' "
+              "AND p.fecha BETWEEN ? AND ? GROUP BY 1", "aceptado", rango)
+    de_medico("SELECT p.profesional_id AS pid, SUM(x.monto) AS n FROM pagos x LEFT JOIN presupuestos p ON p.id = x.presupuesto_id "
+              "WHERE x.anulado IS NULL AND x.fecha BETWEEN ? AND ? GROUP BY 1", "cobrado", rango)
+    quienes = {u["id"]: u["nombre"] for u in db.consultar("SELECT id, nombre FROM usuarios")}
+    por_medico = sorted(({"nombre": quienes.get(i, "Entregas a cuenta, sin médico"), **v} for i, v in medicos.items()),
+                        key=lambda m: -m["cobrado"])
     total = {c: sum(f[c] for f in filas.values()) for c in ("cobros", "otros", "gastos")}
     total["neto"] = total["cobros"] + total["otros"] - total["gastos"]
     citas = {f["estado"]: f["n"] for f in db.consultar("SELECT estado, COUNT(*) AS n FROM citas WHERE inicio >= ? AND inicio < ? GROUP BY 1",
                                                        (desde, hasta + " 24"))}
     return {"filas": dict(sorted(filas.items())), "metodos": dict(sorted(metodos.items(), key=lambda x: -x[1])),
-            "categorias": dict(sorted(categorias.items(), key=lambda x: -x[1])), "total": total, "citas": citas,
+            "categorias": dict(sorted(categorias.items(), key=lambda x: -x[1])), "total": total, "citas": citas, "medicos": por_medico,
             "nuevos": db.valor("SELECT COUNT(*) FROM pacientes WHERE creado BETWEEN ? AND ?", (desde, hasta + " 24"))}
 
 
@@ -468,6 +486,10 @@ def informes():
         for k, f in r["filas"].items():
             w.writerow([etiqueta(k), f["cobros"], f["otros"], f["gastos"], f["cobros"] + f["otros"] - f["gastos"]])
         w.writerow(["Total", *(r["total"][c] for c in ("cobros", "otros", "gastos", "neto"))])
+        w.writerow([])
+        w.writerow(["Médico", "Citas atendidas", "Tratamientos aceptados", "Cobrado"])
+        for m in r["medicos"]:
+            w.writerow([m["nombre"], m["citas"], m["aceptado"], m["cobrado"]])
         auditar("informe exportado", detalle=titulo)
         return Response("\ufeff" + s.getvalue(), mimetype="text/csv; charset=utf-8",
                         headers={"Content-Disposition": f"attachment; filename=informe-{anio}{f'-{mes:02d}' if mes else ''}.csv"})

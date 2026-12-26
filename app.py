@@ -243,7 +243,7 @@ def registrar(app):
                     caja.cargar_catalogo()
                     u = db.consultar_uno("SELECT * FROM usuarios")
                     usuarios.abrir_sesion(u)
-                flash("Listo. El programa quedó configurado.", "ok")
+                flash("Listo. El programa quedó configurado. Si atienden otros médicos, agregalos en «Médicos».", "ok")
                 return redirect(url_for("inicio"))
             except ValueError as e:
                 flash(str(e), "error")
@@ -294,8 +294,10 @@ def registrar(app):
                 avisos.append(("No se pudo copiar el respaldo a la carpeta adicional.", url_for("respaldos.ver")))
             elif ultimo and datetime.fromisoformat(ultimo) < datetime.now() - timedelta(days=7):
                 avisos.append(("Hace más de una semana que no se crea un respaldo.", url_for("respaldos.ver")))
-        citas = agenda.citas_entre(dia, dia) if puede("agenda") else []
-        return render_template("inicio.html", citas=citas, avisos=avisos, dia_nombre=comun.DIAS[date.today().weekday()],
+        propia = agenda._propia()
+        solo_mias = bool(propia) and not request.args.get("todas")
+        citas = agenda.citas_entre(dia, dia, propia if solo_mias else None) if puede("agenda") else []
+        return render_template("inicio.html", citas=citas, propia=propia, solo_mias=solo_mias, cuantos=len(usuarios.profesionales()), avisos=avisos, dia_nombre=comun.DIAS[date.today().weekday()],
                                recordatorios=len(agenda.por_recordar()) if puede("agenda") else 0,
                                deuda=caja.deuda_total() if puede("presupuestos") else None,
                                cobrado=caja.resumen_dia(dia)["ingresos"] if puede("caja") else None,

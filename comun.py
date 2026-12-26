@@ -9,7 +9,7 @@ import cifrado
 import db
 from utils import parse_num
 
-ROLES = {"admin": "Administrador", "odontologo": "Odontólogo", "recepcion": "Recepción"}
+ROLES = {"admin": "Administrador", "odontologo": "Médico", "recepcion": "Recepción"}
 
 # Qué puede hacer cada rol. El administrador puede todo.
 PERMISOS = {

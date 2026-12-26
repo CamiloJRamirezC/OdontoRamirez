@@ -12,7 +12,7 @@
   <div class="panel" id="panel" hidden></div>
 </section>
 <section class="tarjeta"><div class="encabezado" style="margin-bottom:.5rem"><h2 style="margin:0">Historial de cambios</h2><label class="tilde" style="margin:0"><input type="checkbox" id="solo-pieza"> Solo la pieza elegida</label></div>
-  <div class="tabla"><table class="apilar"><thead><tr><th>Fecha</th><th>Pieza</th><th>Registro</th><th>Estado</th><th>Profesional</th></tr></thead><tbody id="historial"></tbody></table></div><p class="vacio" id="sin-historial" hidden>Sin registros todavía.</p></section>
+  <div class="tabla"><table class="apilar"><thead><tr><th>Fecha</th><th>Pieza</th><th>Registro</th><th>Estado</th><th>Médico</th></tr></thead><tbody id="historial"></tbody></table></div><p class="vacio" id="sin-historial" hidden>Sin registros todavía.</p></section>
 <script type="application/json" id="datos-odontograma">{{ datos|tojson }}</script>
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='odontograma.js') }}"></script>{% endblock %}

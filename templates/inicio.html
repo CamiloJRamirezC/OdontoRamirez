@@ -10,13 +10,13 @@
   {% if deuda is not none %}<a href="{{ url_for('caja.deudas') }}"><span>Saldos pendientes</span><strong>{{ deuda|gs }} Gs</strong></a>{% endif %}
 </div>
 <section class="tarjeta">
-  <h2>Citas de hoy</h2>
+  <div class="encabezado" style="margin-bottom:.5rem"><h2 style="margin:0">{{ 'Mis citas de hoy' if solo_mias and cuantos > 1 else 'Citas de hoy' }}</h2>{% if propia and cuantos > 1 %}<a href="{{ url_for('inicio', todas=None if not solo_mias else 1) }}">{{ 'Ver las de todos los médicos' if solo_mias else 'Ver solo las mías' }}</a>{% endif %}</div>
   {% if citas %}
-  <div class="tabla"><table class="apilar"><thead><tr><th>Hora</th><th>Paciente</th><th>Motivo</th><th>Profesional</th><th>Estado</th><th></th></tr></thead><tbody>
+  <div class="tabla"><table class="apilar"><thead><tr><th>Hora</th><th>Paciente</th><th>Motivo</th><th>Médico</th><th>Estado</th><th></th></tr></thead><tbody>
     {% for c in citas %}<tr>
       <td data-l="Hora"><a href="{{ url_for('agenda.editar', cid=c.id) }}">{{ c.hora }} a {{ c.hasta }}</a></td>
       <td data-l="Paciente"><a href="{{ url_for('pacientes.ficha', pid=c.paciente_id) }}"><strong>{{ c.paciente }}</strong></a></td>
-      <td data-l="Motivo">{{ c.motivo }}</td><td data-l="Profesional">{{ c.profesional }}</td>
+      <td data-l="Motivo">{{ c.motivo }}</td><td data-l="Médico">{{ c.profesional }}</td>
       <td data-l="Estado"><form method="post" action="{{ url_for('agenda.estado', cid=c.id) }}" class="linea">{{ m.csrf() }}<input type="hidden" name="volver" value="/">
         <select name="estado" data-enviar-al-cambiar aria-label="Estado de la cita de {{ c.paciente }}" style="margin:0;min-height:36px;width:auto">{% for k, v in ESTADOS_CITA.items() %}<option value="{{ k }}" {{ 'selected' if k == c.estado }}>{{ v }}</option>{% endfor %}</select></form></td>
       <td>{% if puede('clinica') and c.estado in ('agendada', 'confirmada') %}<a class="boton chico" href="{{ url_for('pacientes.consulta_nueva', pid=c.paciente_id, cita=c.id) }}">Atender</a>{% endif %}</td>
@@ -25,7 +25,7 @@
   {% else %}<p class="vacio">No hay citas para hoy.</p>{% endif %}
 </section>
 {% if not hay_pacientes and puede('admin') %}
-<section class="tarjeta angosta"><h2>Para conocer el programa</h2>
+<section class="tarjeta angosta"><h2>Para conocer el programa</h2><p>Si atienden varios médicos, <a href="{{ url_for('usuarios.medicos') }}">agregalos primero</a>: los ejemplos se reparten entre todos.</p>
   <p>Podés cargar cinco pacientes inventados, con odontograma, citas y pagos, y probar todo sin usar datos reales. Después se borran con un botón desde Configuración.</p>
   <form method="post" action="{{ url_for('ejemplo', accion='cargar') }}">{{ m.csrf() }}<button class="boton claro">Cargar pacientes de ejemplo</button></form>
 </section>{% endif %}

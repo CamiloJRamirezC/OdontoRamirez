@@ -1,18 +1,18 @@
 {% extends "base.html" %}{% block titulo %}Agenda{% endblock %}
 {% block contenido %}
-{% macro ir(v=vista, d=dia, pr=prof) %}{{ url_for('agenda.ver', vista=v, dia=d, prof=pr or None) }}{% endmacro %}
+{% macro ir(v=vista, d=dia, pr=prof) %}{{ url_for('agenda.ver', vista=v, dia=d, prof=pr) }}{% endmacro %}
 <div class="encabezado"><div><h1>{{ titulo|capitalize }}</h1></div><div class="acciones"><a class="boton claro" href="{{ url_for('agenda.recordatorios') }}">Recordatorios{% if recordatorios %} ({{ recordatorios }}){% endif %}</a><a class="boton" href="{{ url_for('agenda.nueva', dia=dia, prof=prof or None) }}">Agendar cita</a></div></div>
 <div class="herramientas">
   <div class="acciones"><a class="boton claro chico" href="{{ ir(d=anterior) }}" aria-label="Anterior">‹</a><a class="boton claro chico" href="{{ ir(d=hoy) }}">Hoy</a><a class="boton claro chico" href="{{ ir(d=siguiente) }}" aria-label="Siguiente">›</a>
     <form method="get" class="acciones"><input type="hidden" name="vista" value="{{ vista }}"><input type="date" name="dia" value="{{ dia }}" data-enviar-al-cambiar aria-label="Ir a la fecha" style="margin:0;width:auto;min-height:36px">
-    {% if profs|length > 1 %}<select name="prof" data-enviar-al-cambiar aria-label="Profesional" style="margin:0;width:auto;min-height:36px"><option value="">Todos</option>{% for x in profs %}<option value="{{ x.id }}" {{ 'selected' if x.id == prof }}>{{ x.nombre }}</option>{% endfor %}</select>{% endif %}</form></div>
+    {% if profs|length > 1 %}<select name="prof" data-enviar-al-cambiar aria-label="Médico" style="margin:0;width:auto;min-height:36px"><option value="0">Todos los médicos</option>{% for x in profs %}<option value="{{ x.id }}" {{ 'selected' if x.id == prof }}>{{ x.nombre }}</option>{% endfor %}</select>{% endif %}</form></div>
   <div class="segmentos">{% for k, t in (('dia', 'Día'), ('semana', 'Semana'), ('mes', 'Mes')) %}<a href="{{ ir(v=k) }}" class="{{ 'activo' if vista == k }}">{{ t }}</a>{% endfor %}</div>
 </div>
 {% if vista == 'dia' %}
-  {% if not columnas %}<p class="tarjeta vacio">Todavía no hay profesionales que atiendan. {% if puede('admin') %}<a href="{{ url_for('usuarios.lista') }}">Marcá «Atiende pacientes» en Usuarios</a>{% endif %}</p>{% else %}
+  {% if not columnas %}<p class="tarjeta vacio">Todavía no hay médicos cargados. {% if puede('admin') %}<a href="{{ url_for('usuarios.nuevo', medico=1) }}">Agregar médico</a>{% endif %}</p>{% else %}
   <div class="dia-grilla"><div class="dia-horas"><div class="lienzo" style="height:{{ alto }}px">{% for h in horas %}{% if not loop.first %}<span class="hora" style="top:{{ h.top }}px">{{ h.t }}</span>{% endif %}{% endfor %}</div></div>
-  <div class="dia-columnas">{% for col in columnas %}<div class="dia-col"><h3>{{ col.nombre }}</h3><div class="lienzo" style="height:{{ alto }}px">
-    {% for a in abiertos %}<div class="abierto" style="top:{{ a.top }}px;height:{{ a.alto }}px"></div>{% endfor %}{% for h in horas %}<div class="raya" style="top:{{ h.top }}px"></div>{% endfor %}
+  <div class="dia-columnas">{% for col in columnas %}<div class="dia-col"><h3><span class="punto redondo" style="background:{{ col.color }}"></span>{{ col.nombre }}</h3><div class="lienzo" style="height:{{ alto }}px">
+    {% for a in col.abiertos %}<div class="abierto" style="top:{{ a.top }}px;height:{{ a.alto }}px"></div>{% endfor %}{% for h in horas %}<div class="raya" style="top:{{ h.top }}px"></div>{% endfor %}
     {% if ahora is not none %}<div class="ahora" style="top:{{ ahora }}px"></div>{% endif %}
     {% for c in col.citas %}<a class="cita {{ c.estado }} {{ 'libera' if c.libera }}" style="top:{{ c.top }}px;height:{{ c.alto - 2 }}px" href="{{ url_for('agenda.editar', cid=c.id) }}" title="{{ c.hora }} a {{ c.hasta }}, {{ c.paciente }}, {{ ESTADOS_CITA[c.estado] }}"><strong>{{ c.hora }} {{ c.paciente }}</strong>{% if c.minutos >= 35 and c.motivo %}<br>{{ c.motivo }}{% endif %}</a>{% endfor %}
   </div></div>{% endfor %}</div></div>
@@ -20,7 +20,8 @@
 {% else %}
 <div class="semana {{ 'una' if vista == 'semana' }}">{% for d in DIAS %}<div class="cab">{{ d[:3]|capitalize }}</div>{% endfor %}
   {% for x in dias %}<div class="casilla {{ 'fuera' if vista == 'mes' and x.mes != mes }} {{ 'cerrado' if not x.atiende }} {{ 'hoy' if x.iso == hoy }}"><a class="numero" data-dia="{{ x.nombre }}" href="{{ ir(v='dia', d=x.iso) }}" aria-label="{{ x.nombre }} {{ x.num }}, {{ x.citas|length }} citas">{{ x.num }}</a>
-    {% for c in (x.citas if vista == 'semana' else x.citas[:4]) %}<a class="renglon {{ c.estado }}" href="{{ url_for('agenda.editar', cid=c.id) }}" title="{{ c.hora }} {{ c.paciente }}, {{ ESTADOS_CITA[c.estado] }}">{{ c.hora }} {{ c.paciente }}</a>{% endfor %}
+    {% for c in (x.citas if vista == 'semana' else x.citas[:4]) %}<a class="renglon {{ c.estado }}" href="{{ url_for('agenda.editar', cid=c.id) }}" title="{{ c.hora }} {{ c.paciente }}, {{ c.profesional }}, {{ ESTADOS_CITA[c.estado] }}">{% if profs|length > 1 and not prof %}<span class="punto redondo" style="background:{{ c.color }}"></span>{% endif %}{{ c.hora }} {{ c.paciente }}</a>{% endfor %}
     {% if vista == 'mes' and x.citas|length > 4 %}<a class="nota" href="{{ ir(v='dia', d=x.iso) }}">+{{ x.citas|length - 4 }}</a>{% endif %}</div>{% endfor %}</div>
+{% if profs|length > 1 and not prof %}<p class="referencias" style="margin-top:.6rem">{% for x in profs %}<span><span class="punto redondo" style="background:{{ x.color }}"></span>{{ x.nombre }}</span>{% endfor %}</p>{% endif %}
 {% endif %}
 {% endblock %}

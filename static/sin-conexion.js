@@ -9,7 +9,7 @@
   const hoy = () => isoLocal(new Date()), corta = (f) => f ? f.slice(0, 10).split("-").reverse().join("/") : "";
   const plano = (t) => String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
   const ESTADOS = { agendada: "Agendada", confirmada: "Confirmada", atendida: "Atendida", cancelada: "Cancelada", ausente: "Ausente" };
-  let clave = null, copia = null, cola = [], enLinea = false, sincronizando = false, dia = hoy(), arriba = null;
+  let clave = null, copia = null, cola = [], enLinea = false, sincronizando = false, dia = hoy(), arriba = null, medico = null;
 
   // ---------- almacenamiento cifrado
   const base = () => new Promise((ok, mal) => { const r = indexedDB.open("odonto", 1); r.onupgradeneeded = () => r.result.createObjectStore("caja"); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error); });
@@ -127,13 +127,17 @@
 
   function agenda() {
     const mover = (n) => { const d = new Date(dia + "T12:00"); d.setDate(d.getDate() + n); dia = isoLocal(d); agenda(); };
-    const citas = copia.citas.filter((c) => c.dia === dia).sort((a, b) => a.hora.localeCompare(b.hora));
+    const profs = copia.profesionales, medicoDe = (id) => profs.find((x) => x.id === +id)?.nombre || "";
+    if (medico === null) medico = copia.atiende && profs.length > 1 ? copia.uid : 0;
+    const elegir = profs.length > 1 ? el("select", { onchange: (e) => { medico = +e.target.value; agenda(); } }, new Option("Todos los médicos", 0, false, !medico), ...profs.map((x) => new Option(x.nombre, x.id, false, x.id === medico))) : null;
+    if (elegir) { elegir.style.cssText = "margin:0 0 .75rem"; elegir.setAttribute("aria-label", "Médico"); }
+    const citas = copia.citas.filter((c) => c.dia === dia && (!medico || +c.profesional === medico)).sort((a, b) => a.hora.localeCompare(b.hora));
     const fecha = el("input", { type: "date", value: dia, onchange: (e) => { if (e.target.value) { dia = e.target.value; agenda(); } } }); fecha.style.cssText = "margin:0;width:auto;min-height:36px"; fecha.setAttribute("aria-label", "Día");
-    mostrar(agenda, cabecera("a"), el("div", { className: "herramientas" }, el("div", { className: "acciones" }, el("button", { className: "boton claro chico", textContent: "‹", ariaLabel: "Día anterior", onclick: () => mover(-1) }), fecha, el("button", { className: "boton claro chico", textContent: "›", ariaLabel: "Día siguiente", onclick: () => mover(1) })), el("button", { className: "boton chico", textContent: "Agendar cita", onclick: () => elegirPaciente() })),
+    mostrar(agenda, cabecera("a"), el("div", { className: "herramientas" }, el("div", { className: "acciones" }, el("button", { className: "boton claro chico", textContent: "‹", ariaLabel: "Día anterior", onclick: () => mover(-1) }), fecha, el("button", { className: "boton claro chico", textContent: "›", ariaLabel: "Día siguiente", onclick: () => mover(1) })), el("button", { className: "boton chico", textContent: "Agendar cita", onclick: () => elegirPaciente() })), elegir,
       tarjeta(citas.length ? el("ul", { className: "lista" }, ...citas.map((c) => {
         const s = el("select", { onchange: async (e) => { const antes = c.estado; await anotar({ tipo: "cita_editar", uuid: c.uuid, base: { estado: antes }, datos: { estado: e.target.value } }, `Cita de ${nombre(pac(c.paciente))}: ${ESTADOS[e.target.value]}`); agenda(); } }, ...Object.entries(ESTADOS).map(([k, t]) => new Option(t, k, false, k === c.estado)));
         s.style.cssText = "margin:0;width:auto;min-height:38px"; s.setAttribute("aria-label", "Estado");
-        return el("li", {}, el("div", { className: "encabezado", style: "margin:0" }, el("span", {}, el("strong", { textContent: `${c.hora} ` }), el("button", { className: "enlace", textContent: nombre(pac(c.paciente)), onclick: () => ficha(c.paciente) }), el("br"), el("span", { className: "nota", textContent: [`${c.minutos} min`, c.motivo].filter(Boolean).join(" · ") })), s));
+        return el("li", {}, el("div", { className: "encabezado", style: "margin:0" }, el("span", {}, el("strong", { textContent: `${c.hora} ` }), el("button", { className: "enlace", textContent: nombre(pac(c.paciente)), onclick: () => ficha(c.paciente) }), el("br"), el("span", { className: "nota", textContent: [`${c.minutos} min`, profs.length > 1 && !medico ? medicoDe(c.profesional) : "", c.motivo].filter(Boolean).join(" · ") })), s));
       })) : el("p", { className: "vacio", textContent: "Sin citas este día en la copia guardada." })));
   }
   function buscador(alElegir) {
@@ -170,7 +174,7 @@
   }
   function formCita(u) {
     const profs = copia.profesionales, sel = (t, n, ops, v) => el("label", {}, t, el("select", { name: n }, ...ops.map(([k, x]) => new Option(x, k, false, String(k) === String(v)))));
-    mostrar(null, cabecera("a"), tarjeta(el("h1", { textContent: "Agendar cita" }), el("p", { className: "elegido", textContent: nombre(pac(u)) }), formulario([sel("Profesional", "profesional", profs.map((x) => [x.id, x.nombre]), copia.uid), campo("Día", "dia", { type: "date", value: dia, required: true }), campo("Hora", "hora", { type: "time", required: true }), sel("Duración", "minutos", [15, 30, 45, 60, 90, 120].map((m) => [m, m + " minutos"]), 30), campo("Motivo", "motivo", { maxLength: 500 })], "Guardar cita", async (d) => {
+    mostrar(null, cabecera("a"), tarjeta(el("h1", { textContent: "Agendar cita" }), el("p", { className: "elegido", textContent: nombre(pac(u)) }), formulario([sel("Médico", "profesional", profs.map((x) => [x.id, x.nombre]), medico || copia.uid), campo("Día", "dia", { type: "date", value: dia, required: true }), campo("Hora", "hora", { type: "time", required: true }), sel("Duración", "minutos", [15, 30, 45, 60, 90, 120].map((m) => [m, m + " minutos"]), 30), campo("Motivo", "motivo", { maxLength: 500 })], "Guardar cita", async (d) => {
       const min = (h) => +h.slice(0, 2) * 60 + +h.slice(3, 5), a = min(d.hora), b = a + +d.minutos;
       const choque = copia.citas.find((c) => c.dia === d.dia && String(c.profesional) === d.profesional && !["cancelada", "ausente"].includes(c.estado) && min(c.hora) < b && min(c.hora) + +c.minutos > a);
       if (choque) throw new Error(`Ese horario se superpone con la cita de ${nombre(pac(choque.paciente))} (${choque.hora}).`);

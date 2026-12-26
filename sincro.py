@@ -94,7 +94,7 @@ def _aplicar(op):
     if tipo == "paciente_nuevo":
         uid = _uuid(op.get("uuid"))
         if not db.valor("SELECT COUNT(*) FROM pacientes WHERE uuid=?", (uid,)):
-            pacientes.crear(_texto(d), uid=uid)
+            pacientes.crear(_texto(d), uid=uid, tratante_id=g.usuario["id"] if g.usuario["atiende"] else None)
         return "ok"
     if tipo == "paciente_editar":
         pid = _paciente(op.get("uuid"))

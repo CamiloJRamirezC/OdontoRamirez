@@ -6,6 +6,7 @@
   <div class="fila">{{ c('nombre', 'Nombre', ex='required') }}{{ c('apellido', 'Apellido', ex='required') }}</div>
   <div class="fila">{{ c('cedula', 'Cédula', ex='inputmode=numeric') }}{{ c('nacimiento', 'Fecha de nacimiento', 'date', 'max=' ~ hoy) }}</div>
   <div class="fila">{{ c('telefono', 'Teléfono', 'tel') }}{{ c('correo', 'Correo', 'email') }}</div>
+  <label>Médico tratante<select name="tratante"><option value="0">Sin asignar</option>{% for x in profs %}<option value="{{ x.id }}" {{ 'selected' if x.id == tratante }}>{{ x.nombre }}</option>{% endfor %}</select></label>
   {{ c('direccion', 'Dirección') }}{{ c('responsable', 'Responsable (si es menor de edad)') }}
   <fieldset><legend>Contacto de emergencia</legend><div class="fila">{{ c('emergencia_nombre', 'Nombre') }}{{ c('emergencia_vinculo', 'Vínculo') }}{{ c('emergencia_telefono', 'Teléfono', 'tel') }}</div></fieldset>
   {% if not p and puede('clinica') %}<fieldset><legend>Ficha médica</legend>

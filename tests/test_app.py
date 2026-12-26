@@ -501,3 +501,53 @@ def test_https_con_certificado_propio(app, ana, tmp_path):
         lento.close()
     finally:
         s.shutdown()
+
+
+# ---------------------------------------------------------------- varios médicos
+
+def test_varios_medicos(app, ana):
+    propio = {"horario_propio": "1", "d0_1a": "15:00", "d0_1b": "18:00"}                 # solo lunes a la tarde
+    beto = otro(app, ana, "beto", "odontologo", atiende="1", registro="99", especialidad="Ortodoncia", **propio)
+    t = ana.get("/medicos").text
+    assert "Beto" in t and "Ortodoncia" in t and "lun de 15:00 a 18:00" in t and "lun a vie de 07:00 a 12:00 y 14:00 a 19:00" in t
+    libres = lambda prof: ana.get(f"/api/agenda/libres?prof={prof}&dia={LUNES}&minutos=60").json["horas"]
+    assert libres(1)[0] == "07:00" and libres(2)[0] == "15:00" and libres(2)[-1] == "17:00"
+    martes = (date.fromisoformat(LUNES) + timedelta(days=1)).isoformat()
+    assert ana.get(f"/api/agenda/libres?prof=2&dia={martes}&minutos=60").json == {"horas": [], "atiende": False}
+
+    de_ana, de_beto = paciente(ana, "Una", tratante="1"), paciente(ana, "Otra", tratante="2")
+    assert "Una" not in ana.get("/pacientes?medico=2").text and "Otra" in ana.get("/pacientes?medico=2").text
+    cita(ana, de_ana, "15:00", prof=1)
+    cita(ana, de_beto, "15:00", prof=2)
+    t = beto.get(f"/agenda?dia={LUNES}").text                                             # cada médico abre en su agenda
+    assert "Otra Ñandutí" in t and "Una Ñandutí" not in t
+    assert "Una Ñandutí" in beto.get(f"/agenda?dia={LUNES}&prof=0").text
+    for v in ("semana", "mes"):
+        assert "Una Ñandutí" in ana.get(f"/agenda?vista={v}&dia={LUNES}").text
+
+    for pid, prof, monto in ((de_ana, 1, "100.000"), (de_beto, 2, "250.000")):
+        ana.post(f"/pacientes/{pid}/cobro-rapido", dict(descripcion="X", precio=monto, pagado=monto, metodo="efectivo", profesional=prof))
+    ana.post(f"/pacientes/{de_ana}/pagos", dict(presupuesto=0, monto="5.000", metodo="efectivo"))
+    with app.app_context():
+        assert [(m["nombre"], m["cobrado"]) for m in caja.informe(HOY, HOY, "dia")["medicos"]] == [
+            ("Beto", 250000), ("Dra. Ana Ramírez", 100000), ("Entregas a cuenta, sin médico", 5000)]
+    assert "Por médico" in ana.get("/informes").text
+
+    # si un médico deja de atender, su historial y sus pacientes se conservan
+    ana.post("/usuarios/2", dict(nombre="Beto", rol="odontologo"))
+    assert "Beto" in ana.get(f"/pacientes/{de_beto}").text and "Beto" not in ana.get("/medicos").text
+    datos = {"nombre": "Otra", "apellido": "Ñandutí", "telefono": "5"}
+    assert "Datos guardados" in ana.post(f"/pacientes/{de_beto}/editar", {**datos, "tratante": "2", "base": json.dumps({**datos, "telefono": ""})}).text
+
+
+def test_actualiza_una_base_de_la_primera_version(tmp_path):
+    app = nueva_app(tmp_path / "v1")
+    ana = instalar(app)
+    pid = paciente(ana)
+    with app.app_context():
+        db.conexion().execute("ALTER TABLE usuarios DROP COLUMN horario")
+        db.conexion().execute("ALTER TABLE pacientes DROP COLUMN tratante_id")
+    c = Cliente(nueva_app(tmp_path / "v1"))
+    c.get("/entrar")
+    c.post("/entrar", dict(usuario="ana", clave=CLAVE))
+    assert "Sin asignar" in c.get(f"/pacientes/{pid}").text and "Dra. Ana" in c.get("/medicos").text

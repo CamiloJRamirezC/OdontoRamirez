@@ -1,4 +1,5 @@
 """Usuarios, inicio de sesión, configuración del consultorio y registro de accesos."""
+import json
 import re
 import secrets
 from datetime import datetime, timedelta
@@ -8,10 +9,11 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 import cifrado
 import db
-from comun import PERMISOS, POR_ROL, ROLES, ahora, auditar, opcion, requiere, texto
+from comun import DIAS, PERMISOS, POR_ROL, ROLES, ahora, auditar, hoy, opcion, requiere, texto
 
 bp = Blueprint("usuarios", __name__)
 MAX_INTENTOS, BLOQUEO_MIN = 5, 15
+COLORES = ["#0f6b5c", "#8a4fbf", "#c9742b", "#2c7fb8", "#b03a6f", "#5b7f1f", "#6b5b4b", "#1f8a9e"]
 _FALSA = generate_password_hash(secrets.token_hex(16))   # para que un usuario inexistente tarde lo mismo
 
 
@@ -82,6 +84,14 @@ def profesionales():
     return db.consultar("SELECT id, nombre, registro, especialidad FROM usuarios WHERE atiende=1 AND activo=1 ORDER BY nombre")
 
 
+def con_agenda(filas):
+    """Agrega a cada médico su horario y su color fijo para reconocerlo en la agenda."""
+    import agenda
+    for f in filas:
+        f["horario"], f["color"] = agenda.horario(f["id"]), COLORES[(f["id"] - 1) % len(COLORES)]
+    return filas
+
+
 def profesional(pid):
     try:
         pid = int(pid or 0)
@@ -89,7 +99,7 @@ def profesional(pid):
         pid = 0
     p = db.consultar_uno("SELECT * FROM usuarios WHERE id = ? AND atiende = 1 AND activo = 1", (pid,))
     if not p:
-        raise ValueError("Elegí el profesional")
+        raise ValueError("Elegí el médico")
     return p
 
 
@@ -116,6 +126,22 @@ def mi_cuenta():
     return render_template("mi_cuenta.html")
 
 
+@bp.get("/medicos")
+@requiere("agenda")
+def medicos():
+    import agenda
+    hoy_ = hoy()
+    filas = con_agenda(profesionales())
+    citas = {f["pid"]: f["n"] for f in db.consultar(
+        "SELECT profesional_id AS pid, COUNT(*) AS n FROM citas WHERE inicio >= ? AND inicio < ? "
+        f"AND estado IN {agenda.OCUPAN} GROUP BY 1", (hoy_, hoy_ + " 24"))}
+    pacs = {f["tratante_id"]: f["n"] for f in db.consultar(
+        "SELECT tratante_id, COUNT(*) AS n FROM pacientes WHERE activo = 1 GROUP BY 1")}
+    for f in filas:
+        f["citas"], f["pacientes"], f["semana"] = citas.get(f["id"], 0), pacs.get(f["id"], 0), agenda.resumen_horario(f["horario"])
+    return render_template("medicos.html", medicos=filas)
+
+
 @bp.get("/usuarios")
 @requiere("admin")
 def lista():
@@ -129,20 +155,46 @@ def _form_usuario():
                 especialidad=texto("especialidad", largo=120))
 
 
+def _form_horario():
+    """Horario propio del médico en JSON, o None si usa el del consultorio."""
+    import agenda
+    if not request.form.get("atiende") or not request.form.get("horario_propio"):
+        return None
+    propio = agenda.horario_del_formulario(request.form)
+    if not any(propio):
+        raise ValueError("Cargá al menos un día en el horario propio, o destildalo para usar el del consultorio")
+    return json.dumps(propio)
+
+
+def _pantalla(u, f):
+    import agenda
+    try:
+        horario = agenda.horario_del_formulario(request.form) if request.method == "POST" else agenda.horario(u and u["id"])
+    except ValueError:
+        horario = agenda.horario(u and u["id"])
+    propio = bool(request.form.get("horario_propio")) if request.method == "POST" else bool(u and u["horario"])
+    return render_template("usuario_form.html", u=u, f=f, horario=horario, propio=propio, DIAS=DIAS,
+                           medico=bool(request.args.get("medico")))
+
+
 @bp.route("/usuarios/nuevo", methods=["GET", "POST"])
 @requiere("admin")
 def nuevo():
     if request.method == "POST":
         try:
-            datos = _form_usuario()
+            datos, propio = _form_usuario(), _form_horario()
             usuario = texto("usuario", True, "Usuario")
-            crear_usuario(usuario, clave=request.form.get("clave", ""), debe_cambiar=True, **datos)
+            uid = crear_usuario(usuario, clave=request.form.get("clave", ""), debe_cambiar=True, **datos)
+            db.ejecutar("UPDATE usuarios SET horario=? WHERE id=?", (propio, uid))
             auditar("usuario creado", detalle=f"{usuario} ({ROLES[datos['rol']]})")
             flash(f"Usuario «{usuario}» creado. Al entrar va a tener que elegir su propia contraseña.", "ok")
-            return redirect(url_for("usuarios.lista"))
+            return redirect(url_for("usuarios.medicos" if datos["atiende"] else "usuarios.lista"))
         except ValueError as e:
             flash(str(e), "error")
-    return render_template("usuario_form.html", u=None, f=request.form)
+    f = request.form
+    if request.method == "GET" and request.args.get("medico"):
+        f = {"rol": "odontologo", "atiende": 1}
+    return _pantalla(None, f)
 
 
 @bp.route("/usuarios/<int:uid>", methods=["GET", "POST"])
@@ -151,7 +203,7 @@ def editar(uid):
     u = db.consultar_uno("SELECT * FROM usuarios WHERE id = ?", (uid,)) or abort(404)
     if request.method == "POST":
         try:
-            datos = _form_usuario()
+            datos, propio = _form_usuario(), _form_horario()
             activo = int(bool(request.form.get("activo")))
             with db.lote():
                 otros = db.valor("SELECT COUNT(*) FROM usuarios WHERE rol='admin' AND activo=1 AND id<>?", (uid,))
@@ -159,13 +211,13 @@ def editar(uid):
                     raise ValueError("Tiene que quedar al menos un administrador activo")
                 cambia_acceso = datos["rol"] != u["rol"] or activo != u["activo"]
                 db.ejecutar("UPDATE usuarios SET nombre=?, rol=?, atiende=?, registro=?, especialidad=?, activo=?, "
-                            "sesion=sesion+? WHERE id=?", (*datos.values(), activo, int(cambia_acceso), uid))
+                            "horario=?, sesion=sesion+? WHERE id=?", (*datos.values(), activo, propio, int(cambia_acceso), uid))
                 auditar("usuario editado", detalle=f"{u['usuario']}: {ROLES[datos['rol']]}, {'activo' if activo else 'desactivado'}")
             flash("Usuario guardado.", "ok")
-            return redirect(url_for("usuarios.lista"))
+            return redirect(url_for("usuarios.medicos" if datos["atiende"] and activo else "usuarios.lista"))
         except ValueError as e:
             flash(str(e), "error")
-    return render_template("usuario_form.html", u=u, f=request.form if request.method == "POST" else u)
+    return _pantalla(u, request.form if request.method == "POST" else u)
 
 
 @bp.post("/usuarios/<int:uid>/clave")

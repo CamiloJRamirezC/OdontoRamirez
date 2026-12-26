@@ -28,9 +28,26 @@ class Superpuesta(ValueError):
 
 # ---------------------------------------------------------------- horario de atención
 
-def horario():
+def horario(profesional_id=None):
+    """Horario propio del médico si tiene; si no, el del consultorio."""
+    if profesional_id:
+        propio = db.valor("SELECT horario FROM usuarios WHERE id = ?", (profesional_id,), None)
+        if propio:
+            return json.loads(propio)
     guardado = db.obtener_config("horario")
     return json.loads(guardado) if guardado else HORARIO
+
+
+def resumen_horario(h):
+    """[("lun a vie", "07:00 a 12:00 y 14:00 a 19:00"), ...] juntando los días seguidos iguales."""
+    grupos = []
+    for i, tramos in enumerate(h):
+        if grupos and grupos[-1][2] == tramos:
+            grupos[-1][1] = i
+        else:
+            grupos.append([i, i, tramos])
+    return [(DIAS[a][:3] if a == b else f"{DIAS[a][:3]} {'y' if b == a + 1 else 'a'} {DIAS[b][:3]}",
+             " y ".join(t.replace("-", " a ") for t in tramos)) for a, b, tramos in grupos if tramos]
 
 
 def horario_del_formulario(form):
@@ -55,7 +72,7 @@ def libres(profesional_id, dia, minutos, excepto=None):
     ocupados = db.consultar(f"SELECT inicio, fin FROM citas WHERE profesional_id=? AND inicio < ? AND fin > ? AND id <> ? "
                             f"AND estado IN {OCUPAN}", (profesional_id, f"{dia} 24", f"{dia} 00:00", excepto or 0))
     salida, minimo = [], datetime.now().strftime("%Y-%m-%d %H:%M")
-    for tramo in horario()[date.fromisoformat(dia).weekday()]:
+    for tramo in horario(profesional_id)[date.fromisoformat(dia).weekday()]:
         t = datetime.fromisoformat(f"{dia} {tramo[:5]}")
         fin_tramo = datetime.fromisoformat(f"{dia} {tramo[6:]}")
         while t + timedelta(minutes=minutos) <= fin_tramo:
@@ -73,6 +90,7 @@ def _abrir(filas):
     for f in filas:
         f.update(cifrado.descifrar(f.pop("datos"), "citas"))
         p = ps.get(f["paciente_id"], {})
+        f["color"] = usuarios.COLORES[(f["profesional_id"] - 1) % len(usuarios.COLORES)]
         f["paciente"], f["telefono"] = p.get("completo", ""), p.get("telefono", "")
         f["hora"], f["hasta"], f["dia"] = f["inicio"][11:], f["fin"][11:], f["inicio"][:10]
         f["minutos"] = int((datetime.fromisoformat(f["fin"]) - datetime.fromisoformat(f["inicio"])).total_seconds() // 60)
@@ -188,6 +206,10 @@ def _ir(dia, vista="dia"):
     return redirect(url_for("agenda.ver", vista=vista, dia=dia))
 
 
+def _propia():
+    return g.usuario["id"] if g.usuario["atiende"] and g.usuario["rol"] == "odontologo" else 0
+
+
 @bp.get("/agenda")
 @requiere("agenda")
 def ver():
@@ -196,8 +218,10 @@ def ver():
         d = date.fromisoformat(leer_fecha(request.args.get("dia"), hoy()))
     except ValueError:
         d = date.today()
-    prof = request.args.get("prof", 0, int)
-    profs = usuarios.profesionales()
+    # Un médico ve primero su propia agenda; con «Todos» ve la de los demás
+    prof = request.args.get("prof", _propia(), int)
+    profs = usuarios.con_agenda(usuarios.profesionales())
+    horarios = [p["horario"] for p in profs if not prof or p["id"] == prof] or [horario()]
     extra = {}
     if vista == "mes":
         primero = d.replace(day=1)
@@ -225,7 +249,7 @@ def ver():
             por_dia.setdefault(c["dia"], []).append(c)
         n = (hasta - desde).days + 1
         extra["dias"] = [{"iso": x.isoformat(), "num": x.day, "nombre": DIAS[x.weekday()], "mes": x.month,
-                          "atiende": bool(horario()[x.weekday()]), "citas": por_dia.get(x.isoformat(), [])}
+                          "atiende": any(h[x.weekday()] for h in horarios), "citas": por_dia.get(x.isoformat(), [])}
                          for x in (desde + timedelta(days=i) for i in range(n))]
     return render_template("agenda.html", vista=vista, dia=d.isoformat(), titulo=titulo, anterior=anterior.isoformat(),
                            siguiente=siguiente.isoformat(), citas=citas, profs=profs, prof=prof,
@@ -238,24 +262,26 @@ def _minuto(h):
 
 def _columnas(dia, citas, profs):
     """Posiciones para la grilla del día: una columna por profesional, 1 minuto = 1.2 px."""
-    tramos = horario()[date.fromisoformat(dia).weekday()]
+    semana = date.fromisoformat(dia).weekday()
+    columnas = [{"id": p["id"], "nombre": p["nombre"], "color": p["color"], "tramos": p["horario"][semana]} for p in profs]
+    columnas += [{"id": i, "nombre": n, "color": c, "tramos": []} for i, (n, c) in
+                 {c["profesional_id"]: (c["profesional"], c["color"]) for c in citas}.items() if i not in {p["id"] for p in profs}]
+    tramos = [t for col in columnas for t in col["tramos"]]
     inicios = [_minuto(t[:5]) for t in tramos] + [_minuto(c["hora"]) for c in citas]
     fines = [_minuto(t[6:]) for t in tramos] + [_minuto(c["hasta"]) for c in citas]
     desde = (min(inicios) // 60 if inicios else 8) * 60
     hasta = (-(-max(fines) // 60) if fines else 18) * 60
     escala = 1.2
-    con_cita = {c["profesional_id"]: c["profesional"] for c in citas}
-    columnas = [{"id": p["id"], "nombre": p["nombre"]} for p in profs]
-    columnas += [{"id": i, "nombre": n} for i, n in con_cita.items() if i not in {p["id"] for p in profs}]
     for col in columnas:
         propias = [c for c in citas if c["profesional_id"] == col["id"]]
         for c in propias:
             c["top"], c["alto"] = (_minuto(c["hora"]) - desde) * escala, max(c["minutos"] * escala, 24)
             c["libera"] = c["estado"] not in OCUPAN
         col["citas"] = propias
+        col["abiertos"] = [{"top": (_minuto(t[:5]) - desde) * escala, "alto": (_minuto(t[6:]) - _minuto(t[:5])) * escala}
+                           for t in col["tramos"]]
     return {"columnas": columnas, "alto": (hasta - desde) * escala,
             "horas": [{"t": f"{m // 60:02d}:00", "top": (m - desde) * escala} for m in range(desde, hasta, 60)],
-            "abiertos": [{"top": (_minuto(t[:5]) - desde) * escala, "alto": (_minuto(t[6:]) - _minuto(t[:5])) * escala} for t in tramos],
             "ahora": (datetime.now().hour * 60 + datetime.now().minute - desde) * escala
             if dia == hoy() and desde <= datetime.now().hour * 60 + datetime.now().minute <= hasta else None}
 
@@ -283,7 +309,8 @@ def nueva():
         f = request.form
     else:
         profs = usuarios.profesionales()
-        propio = g.usuario["id"] if g.usuario["atiende"] else (profs[0]["id"] if profs else 0)
+        propio = p["tratante_id"] if p and p["tratante_id"] in {x["id"] for x in profs} else (
+            g.usuario["id"] if g.usuario["atiende"] else (profs[0]["id"] if len(profs) == 1 else 0))
         f = {"dia": request.args.get("dia") or hoy(), "hora": request.args.get("hora", ""), "minutos": "30", "recordar": "24",
              "profesional": request.args.get("prof") or propio, "motivo": request.args.get("motivo", "")}
     return render_template("cita_form.html", c=None, p=p, f=f, profs=usuarios.profesionales(), DURACIONES=DURACIONES,
@@ -329,7 +356,7 @@ def api_libres():
         dia = leer_fecha(request.args.get("dia"))
         minutos = max(5, min(600, request.args.get("minutos", 30, int)))
         return {"horas": libres(request.args.get("prof", 0, int), dia, minutos, request.args.get("excepto", 0, int)),
-                "atiende": bool(horario()[date.fromisoformat(dia).weekday()])}
+                "atiende": bool(horario(request.args.get("prof", 0, int))[date.fromisoformat(dia).weekday()])}
     except ValueError as e:
         return {"mensaje": str(e)}, 400
 
@@ -345,7 +372,7 @@ def recordatorios():
                                                   else f"el {DIAS[d.weekday()]} {d.day}/{d.month}")
         nombre = c["paciente"].split(" ")[0]
         c["wa"] = telefono_wa(c["telefono"])
-        c["mensaje"] = (f"Hola {nombre}, te recordamos tu cita en {consultorio} {cuando} a las {c['hora']}. "
+        c["mensaje"] = (f"Hola {nombre}, te recordamos tu cita con {c['profesional']} en {consultorio} {cuando} a las {c['hora']}. "
                         "¿Nos confirmás si venís? ¡Gracias!")
     return render_template("recordatorios.html", citas=citas)
 

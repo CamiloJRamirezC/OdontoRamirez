@@ -20,10 +20,13 @@ def cargar():
     prof = db.consultar_uno("SELECT id FROM usuarios WHERE atiende=1 AND activo=1 ORDER BY id") or {"id": g.usuario["id"]}
     if not db.valor("SELECT atiende FROM usuarios WHERE id=?", (prof["id"],)):
         db.ejecutar("UPDATE usuarios SET atiende=1 WHERE id=?", (prof["id"],))
+    # Si ya hay varios médicos cargados, se reparten los pacientes entre ellos
+    todos = [u["id"] for u in db.consultar("SELECT id FROM usuarios WHERE atiende=1 AND activo=1 ORDER BY id")]
+    de = [todos[i % len(todos)] for i in range(len(GENTE))]
     with db.lote():
         ids = [pacientes.crear({"nombre": n, "apellido": a, "cedula": c, "nacimiento": h.replace(year=h.year - e, day=min(h.day, 28)).isoformat(),
-                                "telefono": t, "emergencia_nombre": "Contacto de ejemplo", "emergencia_telefono": "0981 555 000"}, m or None, ejemplo=1)
-               for n, a, c, e, t, m in GENTE]
+                                "telefono": t, "emergencia_nombre": "Contacto de ejemplo", "emergencia_telefono": "0981 555 000"}, m or None, ejemplo=1, tratante_id=de[i])
+               for i, (n, a, c, e, t, m) in enumerate(GENTE)]
         antes = (h - timedelta(days=40)).isoformat()
         for pieza, cond, sup, est, f in [(16, "restauracion", "OM", "realizado", antes), (26, "caries", "O", "pendiente", antes),
                                          (36, "endodoncia", "", "realizado", antes), (36, "corona", "", "realizado", antes),
@@ -39,12 +42,12 @@ def cargar():
                                           "control": (h + timedelta(days=15)).isoformat()}, antes)
         for i, (hora, dur, motivo) in enumerate([("08:00", 30, "Control"), ("08:45", 60, "Restauración 46"), ("10:00", 30, "Sellador"),
                                                  ("15:00", 45, "Prótesis, prueba")]):
-            agenda.crear(ids[i], prof["id"], h.isoformat(), hora, dur, motivo)
+            agenda.crear(ids[i], de[i], h.isoformat(), hora, dur, motivo)
         manana = h + timedelta(days=1)
-        agenda.crear(ids[4], prof["id"], manana.isoformat(), "09:00", 40, "Primera consulta")
-        for pid, items, pagado in [(ids[0], [("46", "Restauración compuesta", 250000), ("26", "Restauración simple", 180000)], 200000),
-                                   (ids[3], [("", "Prótesis removible", 1800000)], 900000)]:
-            pr = db.insertar("presupuestos", paciente_id=pid, profesional_id=prof["id"], fecha=h.isoformat(), estado="aceptado")
+        agenda.crear(ids[4], de[4], manana.isoformat(), "09:00", 40, "Primera consulta")
+        for pid, medico, items, pagado in [(ids[0], de[0], [("46", "Restauración compuesta", 250000), ("26", "Restauración simple", 180000)], 200000),
+                                   (ids[3], de[3], [("", "Prótesis removible", 1800000)], 900000)]:
+            pr = db.insertar("presupuestos", paciente_id=pid, profesional_id=medico, fecha=h.isoformat(), estado="aceptado")
             for pieza, d, precio in items:
                 db.insertar("presupuesto_items", presupuesto_id=pr, pieza=pieza, descripcion=d, precio=precio)
             if not db.valor("SELECT COUNT(*) FROM cierres WHERE fecha=?", (h.isoformat(),)):

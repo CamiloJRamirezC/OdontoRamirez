@@ -62,6 +62,8 @@ function condicionales() {
 }
 if ($("[data-si]")) { condicionales(); document.addEventListener("change", condicionales); }
 
+$$("[data-despliega]").forEach((x) => x.addEventListener("change", () => (document.getElementById(x.dataset.despliega).hidden = !x.checked)));
+
 // Buscar paciente mientras se escribe
 $$("[data-buscar-paciente]").forEach((input) => {
   const ul = input.closest("div").querySelector(".resultados"), destino = input.dataset.buscarPaciente;

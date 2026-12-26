@@ -184,7 +184,10 @@ CREATE TABLE IF NOT EXISTS configuracion (
 """
 
 # Columnas agregadas después de la primera versión: {"tabla": [("columna", "TIPO"), ...]}
-COLUMNAS_NUEVAS = {}
+COLUMNAS_NUEVAS = {
+    "usuarios": [("horario", "TEXT")],            # horario propio del médico; vacío = el del consultorio
+    "pacientes": [("tratante_id", "INTEGER")],    # médico tratante
+}
 
 
 class ErrorDeIntegridad(Exception):

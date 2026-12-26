@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block titulo %}Médicos{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Médicos</h1><p>{{ medicos|length }} {{ 'atiende' if medicos|length == 1 else 'atienden' }} en el consultorio.</p></div>{% if puede('admin') %}<a class="boton" href="{{ url_for('usuarios.nuevo', medico=1) }}">Agregar médico</a>{% endif %}</div>
+<div class="dos">{% for x in medicos %}<section class="tarjeta">
+  <h2><span class="punto redondo" style="background:{{ x.color }}"></span>{{ x.nombre }}</h2>
+  <dl class="datos">{% if x.especialidad %}<dt>Especialidad</dt><dd>{{ x.especialidad }}</dd>{% endif %}<dt>Registro profesional</dt><dd class="{{ 'rojo-texto' if not x.registro }}">{{ x.registro or 'Falta cargar: sin él no puede emitir recetas ni certificados' }}</dd>
+    <dt>Atiende</dt><dd>{% for d, h in x.semana %}{{ d }} de {{ h }}{{ '\n' if not loop.last }}{% else %}Sin horario{% endfor %}</dd>
+    <dt>Citas de hoy</dt><dd>{{ x.citas }}</dd><dt>Pacientes a cargo</dt><dd>{{ x.pacientes }}</dd></dl>
+  <div class="acciones" style="margin-top:1rem"><a class="boton claro chico" href="{{ url_for('agenda.ver', prof=x.id) }}">Ver agenda</a><a class="boton claro chico" href="{{ url_for('pacientes.lista', medico=x.id) }}">Ver pacientes</a>{% if puede('admin') %}<a href="{{ url_for('usuarios.editar', uid=x.id) }}">Editar</a>{% endif %}</div>
+</section>{% else %}<p class="tarjeta vacio">Todavía no hay médicos cargados.</p>{% endfor %}</div>
+{% endblock %}

@@ -238,3 +238,12 @@ ol.pasos li, ul.pasos li { margin-bottom: .5rem; }
 .lado { display: none; font-size: .75rem; color: var(--suave); text-align: center; }
 @media print { .lateral, .abajo, .acciones { display: none; } main { margin: 0; } }
 @media (prefers-reduced-motion: no-preference) { .boton, .menu a, .diente { transition: background-color .12s; } }
+
+/* ---------- médicos */
+.punto.redondo { border-radius: 50%; margin-right: .45em; }
+.dia-col h3 .punto, .renglon .punto { width: .65em; height: .65em; }
+@media (max-width: 860px) {
+  .buscador { flex-wrap: wrap; }
+  .buscador input[type=search] { flex: 1 0 100%; }
+  .buscador select { flex: 1; max-width: none !important; }
+}

@@ -9,7 +9,7 @@
       <label>Ciudad<input name="ciudad" value="{{ f.get('ciudad', '') }}"></label>
       <label>Teléfono<input name="telefono" type="tel" value="{{ f.get('telefono', '') }}"></label></div>
     </fieldset>
-    <fieldset><legend>Tu usuario (administrador)</legend>
+    <fieldset><legend>Tu usuario (administrador)</legend><p class="nota">Los demás médicos se agregan después, cada uno con su usuario, en «Médicos».</p>
       <div class="fila"><label>Nombre completo <small>como sale en los documentos</small><input name="nombre" required value="{{ f.get('nombre', '') }}" placeholder="Dr./Dra. …"></label>
       <label>Usuario <small>para entrar</small><input name="usuario" required autocapitalize="none" autocomplete="username" value="{{ f.get('usuario', '') }}"></label></div>
       <div class="fila"><label>Contraseña <small>10 caracteres o más</small><input type="password" name="clave" required minlength="10" autocomplete="new-password"></label>
