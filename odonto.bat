@@ -97,7 +97,7 @@ if errorlevel 1 goto :fail
 
 :venv_ok
 rem ---------------------------------------------------- 2. Librerias que falten
-"%VENV_PY%" -c "import flask, cryptography, reportlab, pypdf, waitress" >nul 2>nul
+"%VENV_PY%" -c "import flask, cryptography, reportlab, pypdf, waitress, certifi, truststore" >nul 2>nul
 if errorlevel 1 call :dependencias
 if /i "%~1"=="menu" goto :menu
 if not "%~1"=="" goto :comando

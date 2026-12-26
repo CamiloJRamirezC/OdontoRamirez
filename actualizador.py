@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -50,13 +51,60 @@ class UpdateError(Exception):
 
 # ------------------------------------------------------------------ GitHub
 
+def _importar(*nombres):
+    """Primer módulo disponible. pip trae copias propias, así funciona aunque falte instalar la librería."""
+    import importlib
+    for nombre in nombres:
+        try:
+            return importlib.import_module(nombre)
+        except Exception:
+            continue
+    return None
+
+
+def _contextos():
+    """Formas de verificar el certificado de GitHub, de la más común a la alternativa. Todas verifican.
+
+    Python en Windows solo ve los certificados raíz que Windows ya descargó: en una PC nueva puede
+    faltar el de GitHub. Por eso se suma la lista de Mozilla (certifi) y, si aun así no alcanza (por
+    ejemplo, un antivirus que revisa el tráfico), se le pide a Windows que verifique él (truststore).
+    """
+    ctx = ssl.create_default_context()
+    certifi = _importar("certifi", "pip._vendor.certifi")
+    if certifi:
+        try:
+            ctx.load_verify_locations(certifi.where())
+        except (OSError, ssl.SSLError):
+            pass
+    yield ctx
+    truststore = _importar("truststore", "pip._vendor.truststore")
+    if truststore:
+        yield truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+
+
+def _abrir(req):
+    falla = None
+    for ctx in _contextos():
+        try:
+            return urllib.request.urlopen(req, timeout=60, context=ctx)
+        except urllib.error.HTTPError:
+            raise
+        except urllib.error.URLError as exc:
+            if not isinstance(exc.reason, ssl.SSLCertVerificationError):
+                raise
+            falla = exc
+    raise UpdateError("No se pudo comprobar el certificado de seguridad de GitHub, así que no se descargó nada. "
+                      "Revisá que la fecha y hora de la PC estén bien y que el antivirus no esté revisando las "
+                      f"conexiones https. ({falla.reason.verify_message})")
+
+
 def _request(url: str, token: str | None, accept: str = "application/vnd.github+json", limit: int = 5_000_000) -> bytes:
     headers = {"User-Agent": UA, "Accept": accept, "X-GitHub-Api-Version": "2022-11-28"}
     if token:
         headers["Authorization"] = f"Bearer {token}"
     req = urllib.request.Request(url, headers=headers)
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp:
+        with _abrir(req) as resp:
             data = resp.read(limit + 1)
     except urllib.error.HTTPError as exc:
         if exc.code == 401:

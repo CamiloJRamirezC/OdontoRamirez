@@ -6,3 +6,6 @@ waitress>=3.0
 pystray>=0.19; sys_platform == "win32"
 Pillow>=10; sys_platform == "win32"
 pypdf>=5
+# Verificar el certificado de GitHub al actualizar
+certifi
+truststore>=0.9

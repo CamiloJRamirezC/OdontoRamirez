@@ -259,3 +259,23 @@ def test_no_actualiza_sola_mientras_se_usa(entorno):
     assert servicio.en_uso()
     os.utime(marca, (0, 0))
     assert not servicio.en_uso()
+
+
+def test_certificado_de_github(tmp_path, monkeypatch):
+    """Si a Windows le falta el certificado raíz se usa la lista propia; sin ninguno válido, no se conecta."""
+    import types
+    import red
+    crt, key = red.certificado(tmp_path)
+    app = lambda env, start: (start("200 OK", [("Content-Type", "application/json")]), [b"{}"])[1]
+    s = red.ServidorSeguro("127.0.0.1", 0, app, str(crt), str(key))
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    url = f"https://127.0.0.1:{s.server_port}/"
+    try:
+        with pytest.raises(actualizador.UpdateError, match="certificado de seguridad"):
+            actualizador._json(url, None)
+        raiz = types.SimpleNamespace(where=lambda: str(tmp_path / "certificados" / "autoridad.crt"))
+        original = actualizador._importar
+        monkeypatch.setattr(actualizador, "_importar", lambda *n: raiz if "certifi" in n else original(*n))
+        assert actualizador._json(url, None) == {}
+    finally:
+        s.shutdown()
