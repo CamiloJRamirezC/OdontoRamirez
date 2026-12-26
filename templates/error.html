@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block titulo %}Aviso{% endblock %}
+{% block contenido %}<section class="tarjeta angosta"><h1>No se pudo mostrar</h1><p style="margin-top:.75rem">{{ mensaje }}</p><a class="boton" href="{{ url_for('inicio') }}">Ir al inicio</a></section>{% endblock %}

@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block titulo %}Recordatorios{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Recordatorios por enviar</h1><p>WhatsApp se abre con el mensaje escrito; lo enviás vos.</p></div><a href="{{ url_for('agenda.ver') }}">Volver a la agenda</a></div>
+<section class="tarjeta">{% if citas %}<ul class="lista">{% for c in citas %}<li><strong>{{ c.paciente }}</strong> · {{ c.inicio|fecha_hora }} · {{ c.profesional }}<p class="nota" style="margin:.3rem 0 .6rem">{{ c.mensaje }}</p>
+  <div class="acciones">{% if c.wa %}<a class="boton chico" target="_blank" rel="noopener noreferrer" href="https://wa.me/{{ c.wa }}?text={{ c.mensaje|urlencode }}">Abrir WhatsApp</a><a href="tel:+{{ c.wa }}">Llamar</a>{% else %}<span class="rojo-texto">Sin teléfono cargado</span>{% endif %}
+  <form method="post" action="{{ url_for('agenda.recordado', cid=c.id) }}" class="linea">{{ m.csrf() }}<button class="boton claro chico">Marcar como avisado</button></form></div></li>{% endfor %}</ul>
+{% else %}<p class="vacio">No hay avisos pendientes. Aparecen acá según el recordatorio elegido en cada cita.</p>{% endif %}</section>
+{% endblock %}

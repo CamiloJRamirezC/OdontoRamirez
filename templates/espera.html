@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block titulo %}Un momento{% endblock %}
+{% block contenido %}
+<section class="tarjeta angosta" data-espera><h1>{{ {'actualizar': 'Buscando actualizaciones…', 'volver': 'Volviendo a la versión anterior…'}.get(accion, 'Reiniciando…') }}</h1>
+<p style="margin-top:.75rem">Tarda unos segundos. La página sigue sola cuando termine.</p></section>
+<script type="application/json" id="espera">{{ {'accion': accion, 'rev': rev, 'ini': ini}|tojson }}</script>
+{% endblock %}

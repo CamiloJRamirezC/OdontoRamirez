@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block titulo %}Usuarios{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Usuarios</h1><p>Cada persona entra con su propio usuario.</p></div><a class="boton" href="{{ url_for('usuarios.nuevo') }}">Nuevo usuario</a></div>
+<section class="tarjeta"><div class="tabla"><table class="apilar"><thead><tr><th>Nombre</th><th>Usuario</th><th>Rol</th><th>Registro</th><th>Último ingreso</th><th></th></tr></thead><tbody>
+  {% for u in usuarios %}<tr><td data-l="Nombre"><strong>{{ u.nombre }}</strong></td><td data-l="Usuario">{{ u.usuario }}</td>
+    <td data-l="Rol">{{ ROLES[u.rol] }} {% if not u.activo %}<span class="etiqueta e-anulado">Desactivado</span>{% endif %}</td>
+    <td data-l="Registro">{{ u.registro or ('Falta' if u.atiende else '—') }}</td><td data-l="Último ingreso">{{ u.ultimo_acceso|fecha_hora or 'Nunca' }}</td>
+    <td><a href="{{ url_for('usuarios.editar', uid=u.id) }}">Editar</a></td></tr>{% endfor %}
+</tbody></table></div></section>
+<section class="tarjeta"><h2>Qué puede hacer cada rol</h2><div class="tabla"><table><thead><tr><th></th>{% for k, v in ROLES.items() %}<th>{{ v }}</th>{% endfor %}</tr></thead><tbody>
+  {% for k, v in PERMISOS.items() %}<tr><td>{{ v }}</td>{% for r in ROLES %}<td>{{ 'Sí' if k in POR_ROL[r] else '—' }}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div></section>
+{% endblock %}

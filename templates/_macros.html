@@ -1,0 +1,58 @@
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ csrf_token() }}">{% endmacro %}
+
+{% macro icono(n) %}{% set d = {
+'inicio': 'M3 11l9-8 9 8M5 10v10h5v-6h4v6h5V10',
+'pacientes': 'M9 11a4 4 0 100-8 4 4 0 000 8zM2 21c0-4 3-6.5 7-6.5s7 2.5 7 6.5M16 3.5a4 4 0 010 7M18 14.8c2.5.8 4 3 4 6.2',
+'agenda': 'M4 6h16v15H4zM4 10.5h16M8 3v5M16 3v5M8 14.5h3M8 17.5h6',
+'caja': 'M3 7h18v12H3zM3 11h18M7 15.5h4',
+'mas': 'M4 7h16M4 12h16M4 17h16',
+'deudas': 'M12 3v18M16.5 7c-1-1.5-2.5-2-4.5-2-2.5 0-4.5 1-4.5 3.2 0 4.8 9.5 2.3 9.5 7.3 0 2.2-2.2 3.5-5 3.5-2.3 0-4-.8-5-2.5',
+'precios': 'M4 4h8l9 9-8 8-9-9zM8.5 8.5h.01',
+'informes': 'M4 20h17M7 16v-5M12 16V6M17 16v-8',
+'usuarios': 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c0-4.5 3.5-7 8-7s8 2.5 8 7',
+'respaldos': 'M12 3l8 3v6c0 5-3.5 8-8 9.5C7.5 20 4 17 4 12V6zM8.5 12l2.5 2.5 4.5-5',
+'registro': 'M6 3h9l4 4v14H6zM9 11h7M9 15h7M14.5 3v5H19',
+'config': 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM9 19.5a2.5 2.5 0 100-5 2.5 2.5 0 000 5z',
+'nube': 'M3 4l18 17M7 9.5A5 5 0 007 19h10M9.5 6.6A6 6 0 0117.5 11 4 4 0 0120.5 17'} %}
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{ d[n] }}"/></svg>{% endmacro %}
+
+{% macro solapas(p, seccion) %}
+<div class="encabezado">
+  <div>
+    <h1>{{ p.completo }}</h1>
+    <p>{{ [p.nacimiento|edad, 'C.I. ' ~ p.cedula if p.cedula else '', p.telefono]|select|join(' · ') }}
+      {% if p.ejemplo %}<span class="etiqueta e-pendiente">Paciente de ejemplo</span>{% endif %}
+      {% if not p.activo %}<span class="etiqueta e-anulado">Archivado</span>{% endif %}</p>
+  </div>
+  <div class="acciones">
+    {% if puede('clinica') %}<a class="boton" href="{{ url_for('pacientes.consulta_nueva', pid=p.id) }}">Registrar consulta</a>{% endif %}
+    {% if puede('agenda') %}<a class="boton claro" href="{{ url_for('agenda.nueva', paciente=p.id) }}">Agendar cita</a>{% endif %}
+  </div>
+</div>
+{% if p.medico and p.medico.alergias %}<p class="alerta-medica"><strong>Alergias:</strong> {{ p.medico.alergias }}</p>{% endif %}
+<nav class="solapas" aria-label="Secciones del paciente">
+  <a href="{{ url_for('pacientes.ficha', pid=p.id) }}" class="{{ 'activo' if seccion == 'ficha' }}">Ficha</a>
+  {% if puede('clinica') %}<a href="{{ url_for('odontograma.ver', pid=p.id) }}" class="{{ 'activo' if seccion == 'odontograma' }}">Odontograma</a>{% endif %}
+  {% if puede('presupuestos') %}<a href="{{ url_for('caja.ver_cuenta', pid=p.id) }}" class="{{ 'activo' if seccion == 'cuenta' }}">Presupuestos y pagos</a>{% endif %}
+  {% if puede('documentos') %}<a href="{{ url_for('documentos.lista', pid=p.id) }}" class="{{ 'activo' if seccion == 'documentos' }}">Documentos</a>{% endif %}
+</nav>
+{% endmacro %}
+
+{% macro metodos(nombre='metodo', elegido='efectivo') %}
+<select name="{{ nombre }}">{% for k, v in METODOS.items() %}<option value="{{ k }}" {{ 'selected' if k == elegido }}>{{ v }}</option>{% endfor %}</select>
+{% endmacro %}
+
+{% macro profesional(profs, elegido) %}
+<label>Profesional
+  <select name="profesional" required>
+    {% if not profs %}<option value="">No hay profesionales cargados (ver Usuarios)</option>{% endif %}
+    {% for x in profs %}<option value="{{ x.id }}" {{ 'selected' if x.id|string == elegido|string }}>{{ x.nombre }}</option>{% endfor %}
+  </select>
+</label>
+{% endmacro %}
+
+{% macro anular(url, texto='Anular') %}
+<details class="no-imprimir"><summary class="rojo-texto">{{ texto }}</summary>
+  <form method="post" action="{{ url }}" class="anular">{{ csrf() }}<input name="motivo" placeholder="Motivo" aria-label="Motivo" required maxlength="200"><button class="boton rojo chico">{{ texto }}</button></form>
+</details>
+{% endmacro %}

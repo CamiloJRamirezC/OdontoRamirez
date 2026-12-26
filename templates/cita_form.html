@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block titulo %}Cita{% endblock %}
+{% block contenido %}
+<section class="tarjeta angosta"><h1 style="margin-bottom:1rem">{{ 'Editar cita' if c else 'Agendar cita' }}</h1>
+{% if p %}<div class="elegido"><span><strong>{{ p.completo }}</strong><br><span class="nota">{{ [p.telefono, p.cedula]|select|join(' · ') }}</span></span>{% if c %}<a href="{{ url_for('pacientes.ficha', pid=p.id) }}">Ver ficha</a>{% else %}<a href="{{ url_for('agenda.nueva', dia=f.dia, hora=f.hora) }}">Cambiar</a>{% endif %}</div>
+<form method="post" data-cita="{{ c.id if c else 0 }}" data-cuidar>{{ m.csrf() }}<input type="hidden" name="paciente" value="{{ p.id }}">
+  {{ m.profesional(profs, f.profesional) }}
+  <div class="fila"><label>Día<input type="date" name="dia" required value="{{ f.dia }}"></label><label>Duración<select name="minutos">{% for d in DURACIONES %}<option value="{{ d }}" {{ 'selected' if d|string == f.minutos|string }}>{{ d }} minutos</option>{% endfor %}</select></label><label>Hora<input type="time" name="hora" required value="{{ f.hora }}"></label></div>
+  <div class="nota" style="margin:-.3rem 0 .5rem">Horarios libres:</div><div class="horas-libres" aria-live="polite"></div>
+  <label>Motivo<input name="motivo" value="{{ f.motivo or '' }}" maxlength="500"></label><label>Nota interna<textarea name="nota" style="min-height:60px">{{ f.nota or '' }}</textarea></label>
+  <div class="fila"><label>Recordatorio<select name="recordar">{% for k, v in RECORDAR.items() %}<option value="{{ k }}" {{ 'selected' if k|string == f.recordar|string }}>{{ v }}</option>{% endfor %}</select></label>
+  {% if c %}<label>Estado<select name="estado">{% for k, v in ESTADOS_CITA.items() %}<option value="{{ k }}" {{ 'selected' if k == f.estado }}>{{ v }}</option>{% endfor %}</select></label>{% endif %}</div>
+  <div class="acciones"><button class="boton">Guardar cita</button>{% if c and puede('clinica') and c.estado in ('agendada', 'confirmada') and c.dia <= hoy %}<a class="boton claro" href="{{ url_for('pacientes.consulta_nueva', pid=p.id, cita=c.id) }}">Atender</a>{% endif %}<a href="{{ url_for('agenda.ver', dia=f.dia) }}">Cancelar</a></div></form>
+{% else %}<div><label>Paciente<input type="search" data-buscar-paciente="{{ url_for('agenda.nueva', dia=f.dia, hora=f.hora, prof=f.profesional) }}" placeholder="Nombre, cédula o teléfono" autocomplete="off" autofocus></label><ul class="resultados" hidden></ul></div>
+<p>¿Es la primera vez que viene? <a href="{{ url_for('pacientes.nuevo') }}">Registrar paciente nuevo</a></p>{% endif %}</section>
+{% endblock %}

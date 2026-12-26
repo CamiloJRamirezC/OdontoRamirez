@@ -1,0 +1,20 @@
+{% extends "base.html" %}{% block titulo %}Respaldos{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Respaldos</h1><p>{{ 'Último: ' ~ ultimo|fecha_hora if ultimo else 'Todavía no hay ninguno' }}. Se hacen solos cada 4 horas si hubo cambios.</p></div>
+  <form method="post" action="{{ url_for('respaldos.crear_ahora') }}">{{ m.csrf() }}<button class="boton">Crear respaldo ahora</button></form></div>
+{% if error %}<p class="aviso aviso-error">El último respaldo automático falló: {{ error }}</p>{% endif %}
+{% if extra_error %}<p class="aviso aviso-error">No se pudo copiar a la carpeta adicional: {{ extra_error }}</p>{% endif %}
+{% if extra %}<p class="nota">Segunda copia en <code>{{ extra }}</code></p>{% else %}<p class="aviso aviso-info">Los respaldos están solo en esta PC. Si se rompe el disco, se pierden también. Poné en <code>odonto.env</code> una carpeta de un pendrive, OneDrive o Google Drive (<code>RESPALDO_EXTRA=</code>), o descargá uno cada tanto y guardalo en otro lado.</p>{% endif %}
+<section class="tarjeta"><h2>Copias guardadas</h2>
+  {% if copias %}<div class="tabla"><table><thead><tr><th>Fecha</th><th class="num">Tamaño</th><th></th></tr></thead><tbody>{% for c in copias %}<tr><td>{{ c.fecha.strftime('%d/%m/%Y %H:%M') }}</td><td class="num">{{ (c.tamano / 1024)|round|int|gs }} KB</td><td class="num"><a href="{{ url_for('respaldos.bajar', nombre=c.nombre) }}">Descargar</a></td></tr>{% endfor %}</tbody></table></div>
+  <p class="nota" style="margin-top:.75rem">Van cifrados con la clave de respaldo. Se conservan 30 días y una copia por mes durante un año.</p>
+  {% else %}<p class="vacio">Todavía no hay copias. Creá la primera con el botón de arriba.</p>{% endif %}</section>
+<div class="dos">
+<details class="tarjeta"><summary>Restaurar un respaldo</summary><p class="aviso aviso-error">Reemplaza <strong>todos</strong> los datos actuales por los del respaldo. Antes se guarda una copia de lo que hay ahora.</p>
+  <form method="post" action="{{ url_for('respaldos.restaurar_ahora') }}" enctype="multipart/form-data">{{ m.csrf() }}
+    <label>Archivo (.odr)<input type="file" name="archivo" accept=".odr" required></label><label>Clave de ese respaldo<input type="password" name="clave" required autocomplete="off"></label>
+    <label>Para confirmar, escribí RESTAURAR<input name="confirmar" required autocomplete="off"></label><button class="boton rojo">Restaurar</button></form></details>
+<details class="tarjeta"><summary>Cambiar la clave de respaldo</summary><p class="nota">Anotá la nueva fuera de esta PC. Los respaldos anteriores se siguen abriendo con la clave anterior.</p>
+  <form method="post" action="{{ url_for('respaldos.cambiar_clave') }}">{{ m.csrf() }}<label>Clave nueva <small>10 caracteres o más</small><input type="password" name="clave" required minlength="10" autocomplete="off"></label><label>Repetir<input type="password" name="repetir" required autocomplete="off"></label><button class="boton claro">Cambiar clave</button></form></details>
+</div>
+{% endblock %}

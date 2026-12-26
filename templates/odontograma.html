@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block titulo %}Odontograma de {{ p.completo }}{% endblock %}
+{% block contenido %}{{ m.solapas(p, seccion) }}
+<p class="aviso aviso-error" id="aviso-odonto" role="alert" hidden></p>
+<section class="tarjeta">
+  <div class="herramientas">
+    <div class="segmentos" role="group" aria-label="Dentición"><button type="button" data-denticion="permanente">Permanente</button><button type="button" data-denticion="temporal">Temporal</button><button type="button" data-denticion="mixta">Mixta</button></div>
+    <div class="acciones"><select id="hasta" aria-label="Ver el estado a una fecha" style="margin:0;width:auto;min-height:38px"></select><a class="boton claro chico" id="imprimir" data-base="{{ url_for('documentos.odontograma_pdf', pid=p.id) }}" href="{{ url_for('documentos.odontograma_pdf', pid=p.id) }}" target="_blank" rel="noopener">Imprimir PDF</a></div>
+  </div>
+  <p class="aviso aviso-info" id="viendo" hidden>Estás viendo una fecha anterior. Para registrar, volvé a «Hoy (actual)».</p>
+  <div id="boca"></div>
+  <p class="referencias" style="margin:.75rem 0"><span><span class="punto" style="background:#d64545"></span>A tratar</span><span><span class="punto" style="background:#2f6fd0"></span>Realizado o existente</span><span>✕ Ausente o a extraer</span><span>○ Corona</span><span>Tocá un diente para registrar</span></p>
+  <div class="panel" id="panel" hidden></div>
+</section>
+<section class="tarjeta"><div class="encabezado" style="margin-bottom:.5rem"><h2 style="margin:0">Historial de cambios</h2><label class="tilde" style="margin:0"><input type="checkbox" id="solo-pieza"> Solo la pieza elegida</label></div>
+  <div class="tabla"><table class="apilar"><thead><tr><th>Fecha</th><th>Pieza</th><th>Registro</th><th>Estado</th><th>Profesional</th></tr></thead><tbody id="historial"></tbody></table></div><p class="vacio" id="sin-historial" hidden>Sin registros todavía.</p></section>
+<script type="application/json" id="datos-odontograma">{{ datos|tojson }}</script>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='odontograma.js') }}"></script>{% endblock %}

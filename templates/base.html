@@ -1,0 +1,61 @@
+{% import "_macros.html" as m with context %}
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="csrf" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="#0a4a40">
+  <title>{% block titulo %}Inicio{% endblock %} · Odonto Ramírez</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='estilo.css') }}">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" href="{{ url_for('static', filename='iconos/favicon-32.png') }}">
+  <link rel="apple-touch-icon" href="{{ url_for('static', filename='iconos/apple-touch-icon.png') }}">
+</head>
+{% set ep = request.endpoint or '' %}
+{% set con_menu = yo and not yo.debe_cambiar %}
+<body class="{{ '' if con_menu else 'sola' }}">
+{% if con_menu %}
+{% macro item(punto, icono, texto, activos, permiso=None, globo=0) %}{% if not permiso or puede(permiso) %}<a href="{{ url_for(punto) }}" class="{{ 'activo' if ep in activos or ep.split('.')[0] in activos }}">{{ m.icono(icono) }}<span>{{ texto }}</span>{% if globo %}<span class="globo">{{ globo }}</span>{% endif %}</a>{% endif %}{% endmacro %}
+{% set de_caja = ('caja.ver',) %}
+<div class="lateral">
+  <a class="marca" href="{{ url_for('inicio') }}"><img src="{{ url_for('static', filename='iconos/icono-192.png') }}" alt=""><span>Odonto Ramírez<small>{{ yo.nombre }}</small></span></a>
+  <nav class="menu" aria-label="Principal">
+    {{ item('inicio', 'inicio', 'Hoy', ('inicio',)) }}
+    {{ item('pacientes.lista', 'pacientes', 'Pacientes', ('pacientes', 'odontograma', 'documentos', 'caja.ver_cuenta', 'caja.ver_presupuesto', 'caja.nuevo_presupuesto', 'caja.editar_presupuesto'), 'pacientes') }}
+    {{ item('agenda.ver', 'agenda', 'Agenda', ('agenda',), 'agenda') }}
+    {{ item('caja.ver', 'caja', 'Caja', ('caja.ver',), 'caja') }}
+    {{ item('caja.deudas', 'deudas', 'Saldos pendientes', ('caja.deudas',), 'presupuestos') }}
+    {{ item('caja.tratamientos', 'precios', 'Precios', ('caja.tratamientos',), 'presupuestos') }}
+    {{ item('caja.informes', 'informes', 'Informes', ('caja.informes',), 'informes') }}
+    {% if conflictos_pendientes %}{{ item('sincro.lista', 'nube', 'Conflictos', ('sincro',), 'agenda', conflictos_pendientes) }}{% endif %}
+    {{ item('usuarios.lista', 'usuarios', 'Usuarios', ('usuarios.lista', 'usuarios.nuevo', 'usuarios.editar'), 'admin') }}
+    {{ item('respaldos.ver', 'respaldos', 'Respaldos', ('respaldos',), 'admin') }}
+    {{ item('usuarios.registro', 'registro', 'Registro de accesos', ('usuarios.registro',), 'admin') }}
+    {{ item('configuracion', 'config', 'Configuración', ('configuracion',), 'admin') }}
+    <div class="pie">
+      <button type="button" data-instalar hidden>⤓ Instalar app</button>
+      {% if cons.sin_conexion == '1' %}<a href="/sin-conexion">Modo sin conexión</a>{% endif %}
+      <a href="{{ url_for('usuarios.mi_cuenta') }}">Mi contraseña</a>
+      <form method="post" action="{{ url_for('salir') }}">{{ m.csrf() }}<button>Salir</button></form>
+    </div>
+  </nav>
+</div>
+<nav class="abajo" aria-label="Accesos rápidos">
+  {{ item('inicio', 'inicio', 'Hoy', ('inicio',)) }}
+  {{ item('pacientes.lista', 'pacientes', 'Pacientes', ('pacientes', 'odontograma', 'documentos', 'caja.ver_cuenta', 'caja.ver_presupuesto', 'caja.nuevo_presupuesto', 'caja.editar_presupuesto'), 'pacientes') }}
+  {{ item('agenda.ver', 'agenda', 'Agenda', ('agenda',), 'agenda') }}
+  {{ item('caja.ver', 'caja', 'Caja', ('caja.ver',), 'caja') }}
+  <button type="button" data-mas>{{ m.icono('mas') }}<span>Más</span>{% if conflictos_pendientes %}<span class="globo">{{ conflictos_pendientes }}</span>{% endif %}</button>
+</nav>
+{% endif %}
+<main>
+  {% if not con_menu %}<div class="cabeza-sola"><img src="{{ url_for('static', filename='iconos/icono-192.png') }}" alt="">{{ cons.consultorio }}</div>{% endif %}
+  {% if con_menu %}<p class="aviso aviso-info" id="pendientes-dispositivo" hidden>Tenés <strong></strong> sin enviar hechos sin conexión en este equipo. <a href="/sin-conexion">Enviar ahora</a></p>{% endif %}
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}<div class="aviso aviso-{{ cat }}" role="{{ 'alert' if cat == 'error' else 'status' }}">{{ msg }}</div>{% endfor %}
+  {% block contenido %}{% endblock %}
+</main>
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

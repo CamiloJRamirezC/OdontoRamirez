@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block titulo %}Mi contraseña{% endblock %}
+{% block contenido %}
+<section class="tarjeta angosta"><h1 style="margin-bottom:1rem">Cambiar mi contraseña</h1>
+  <form method="post">{{ m.csrf() }}
+    <label>Contraseña actual<input type="password" name="actual" required autocomplete="current-password"></label>
+    <label>Contraseña nueva <small>10 caracteres o más</small><input type="password" name="nueva" required minlength="10" autocomplete="new-password"></label>
+    <label>Repetir contraseña nueva<input type="password" name="repetir" required autocomplete="new-password"></label>
+    <button class="boton">Cambiar contraseña</button>
+  </form></section>
+{% endblock %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block titulo %}Entrar{% endblock %}
+{% block contenido %}
+<section class="tarjeta">
+  <h1 style="margin-bottom:1rem">Entrar</h1>
+  <form method="post">{{ m.csrf() }}
+    <label>Usuario<input name="usuario" required autofocus autocomplete="username" autocapitalize="none" spellcheck="false" value="{{ request.form.get('usuario', '') }}"></label>
+    <label>Contraseña<input type="password" name="clave" required autocomplete="current-password"></label>
+    <button class="boton">Entrar</button>
+  </form>
+</section>
+<p class="nota">¿Olvidaste la contraseña? Un administrador te da una provisoria desde Usuarios. Si es el único administrador, en la PC del consultorio: <code>odonto.bat clave USUARIO</code>.</p>
+{% endblock %}

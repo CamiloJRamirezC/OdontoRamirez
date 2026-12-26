@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block titulo %}Presupuesto{% endblock %}
+{% block contenido %}
+{% macro renglon(i={}) %}<tr><td data-l="Pieza"><input name="pieza" value="{{ i.pieza or '' }}" aria-label="Pieza" maxlength="20" style="width:5rem"></td><td data-l="Tratamiento"><input name="descripcion" list="tratamientos" value="{{ i.descripcion or '' }}" aria-label="Tratamiento" maxlength="200" autocomplete="off"></td><td data-l="Cantidad"><input name="cantidad" class="gs" inputmode="numeric" value="{{ i.cantidad or 1 }}" aria-label="Cantidad" style="width:4.5rem"></td><td data-l="Precio Gs"><input name="precio" class="gs" data-gs inputmode="numeric" value="{{ (i.precio|gs if i.precio is number else i.precio) if i.precio is defined else '' }}" aria-label="Precio" style="width:9rem"></td><td data-l="Subtotal Gs" class="num" data-sub></td><td><button type="button" class="enlace rojo" data-quitar>Quitar</button></td></tr>{% endmacro %}
+<div class="encabezado"><div><h1>{{ 'Presupuesto N.º ' ~ pre.id if pre else 'Nuevo presupuesto' }}</h1><p>{{ p.completo }}</p></div></div>
+<section class="tarjeta"><form method="post" data-cuidar>{{ m.csrf() }}
+  <div class="fila">{{ m.profesional(profs, f.profesional) }}<label>Fecha<input type="date" name="fecha" value="{{ f.fecha }}"></label><label>Válido por (días)<input name="validez" inputmode="numeric" value="{{ f.validez }}"></label></div>
+  <div class="tabla"><table class="renglones apilar" data-renglones><thead><tr><th>Pieza</th><th style="width:45%">Tratamiento</th><th>Cant.</th><th>Precio Gs</th><th class="num">Subtotal Gs</th><th></th></tr></thead><tbody>{% for i in items %}{{ renglon(i) }}{% endfor %}</tbody></table><template>{{ renglon() }}</template></div>
+  <p style="margin:.6rem 0 1.2rem"><button type="button" class="boton claro chico" data-agregar>Agregar tratamiento</button></p>
+  <div class="fila" style="align-items:end"><label>Descuento (Gs)<input name="descuento" class="gs" data-gs inputmode="numeric" value="{{ f.descuento|gs if f.descuento is number and f.descuento else (f.descuento or '') }}"></label><p style="font-size:1.25rem" class="num">Total <strong data-total aria-live="polite">0</strong> Gs</p></div>
+  <label>Observaciones<textarea name="notas">{{ f.notas or '' }}</textarea></label><div class="acciones"><button class="boton">Guardar presupuesto</button><a href="{{ url_for('caja.ver_cuenta', pid=p.id) }}">Cancelar</a></div></form></section>
+<datalist id="tratamientos">{% for x in tratamientos %}<option value="{{ x.nombre }}">{% endfor %}</datalist>
+<script type="application/json" id="precios">{ {%- for x in tratamientos %}{{ x.nombre|tojson }}: {{ x.precio }}{{ ',' if not loop.last }}{% endfor -%} }</script>
+{% endblock %}

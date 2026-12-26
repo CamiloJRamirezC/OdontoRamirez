@@ -1,0 +1,8 @@
+Flask>=3.1,<4
+cryptography>=43
+reportlab>=4.2
+waitress>=3.0
+# Ícono en la bandeja de Windows
+pystray>=0.19; sys_platform == "win32"
+Pillow>=10; sys_platform == "win32"
+pypdf>=5

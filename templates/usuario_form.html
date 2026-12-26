@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block titulo %}Usuario{% endblock %}
+{% block contenido %}
+<section class="tarjeta angosta"><h1 style="margin-bottom:1rem">{{ u.nombre if u else 'Nuevo usuario' }}</h1>
+  <form method="post">{{ m.csrf() }}
+    <label>Nombre completo <small>como sale en los documentos</small><input name="nombre" required value="{{ f.nombre or '' }}"></label>
+    {% if not u %}<div class="fila"><label>Usuario <small>para entrar, sin espacios</small><input name="usuario" required autocapitalize="none" autocomplete="off" value="{{ f.usuario or '' }}"></label>
+    <label>Contraseña provisoria <small>10 o más; la cambia al entrar</small><input name="clave" required minlength="10" autocomplete="off"></label></div>{% endif %}
+    <label>Rol<select name="rol">{% for k, v in ROLES.items() %}<option value="{{ k }}" {{ 'selected' if f.rol == k or (not f.rol and k == 'recepcion') }}>{{ v }}</option>{% endfor %}</select></label>
+    <label class="tilde"><input type="checkbox" name="atiende" value="1" {{ 'checked' if f.atiende }}> Atiende pacientes (aparece en la agenda y firma documentos)</label>
+    <div class="fila"><label>N.º de registro profesional<input name="registro" value="{{ f.registro or '' }}"></label><label>Especialidad<input name="especialidad" value="{{ f.especialidad or '' }}"></label></div>
+    {% if u %}<label class="tilde"><input type="checkbox" name="activo" value="1" {{ 'checked' if f.activo }}> Usuario activo</label>{% endif %}
+    <div class="acciones"><button class="boton">Guardar usuario</button><a href="{{ url_for('usuarios.lista') }}">Cancelar</a></div>
+  </form></section>
+{% if u %}<section class="tarjeta angosta"><h2>Contraseña</h2><p>Genera una contraseña provisoria y cierra las sesiones abiertas de {{ u.nombre }}.</p>
+  <form method="post" action="{{ url_for('usuarios.provisoria', uid=u.id) }}" data-confirmar="¿Generar una contraseña provisoria para {{ u.nombre }}?">{{ m.csrf() }}<button class="boton claro">Generar contraseña provisoria</button></form></section>{% endif %}
+{% endblock %}

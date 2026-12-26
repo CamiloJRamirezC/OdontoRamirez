@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block titulo %}Registro de accesos{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Registro de accesos y cambios</h1><p>Quién vio o modificó qué. No se puede editar.</p></div>
+  <form method="get" class="acciones"><select name="usuario" data-enviar-al-cambiar aria-label="Usuario" style="margin:0"><option value="">Todos los usuarios</option>{% for u in usuarios %}<option {{ 'selected' if u.usuario == quien }}>{{ u.usuario }}</option>{% endfor %}</select>{% if paciente %}<input type="hidden" name="paciente" value="{{ paciente }}"><a href="{{ url_for('usuarios.registro') }}">Ver todos los pacientes</a>{% endif %}</form></div>
+<section class="tarjeta"><div class="tabla"><table class="apilar"><thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Paciente</th><th>Detalle</th><th>Equipo</th></tr></thead><tbody>
+  {% for f in filas %}<tr><td data-l="Fecha" class="num" style="text-align:left">{{ f.fecha|fecha_hora }}</td><td data-l="Usuario">{{ f.usuario }}</td><td data-l="Acción">{{ f.accion|capitalize }}</td>
+    <td data-l="Paciente">{% if f.paciente %}<a href="{{ url_for('usuarios.registro', paciente=f.paciente_id) }}">{{ f.paciente }}</a>{% endif %}</td>
+    <td data-l="Detalle">{% if f.detalle is mapping %}{% for k, v in f.detalle.items() %}{% if v[0] != v[1] %}<div><strong>{{ k }}</strong>: {{ v[0] or 'vacío' }} → {{ v[1] or 'vacío' }}</div>{% endif %}{% endfor %}{% else %}{{ f.detalle or '' }}{% endif %}</td>
+    <td data-l="Equipo">{{ 'Esta PC' if f.ip == '127.0.0.1' else f.ip }}</td></tr>{% endfor %}
+</tbody></table></div>
+<div class="acciones" style="margin-top:1rem">{% if pagina > 1 %}<a class="boton claro chico" href="{{ url_for('usuarios.registro', p=pagina-1, usuario=quien, paciente=paciente or None) }}">Más nuevos</a>{% endif %}{% if hay_mas %}<a class="boton claro chico" href="{{ url_for('usuarios.registro', p=pagina+1, usuario=quien, paciente=paciente or None) }}">Más antiguos</a>{% endif %}</div></section>
+{% endblock %}

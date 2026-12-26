@@ -1,0 +1,10 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+instance/
+*.db
+*.odr
+.env
+odonto.env
+.pytest_cache/

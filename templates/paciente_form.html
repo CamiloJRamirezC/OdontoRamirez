@@ -1,0 +1,16 @@
+{% extends "base.html" %}{% block titulo %}{{ p.completo if p else 'Nuevo paciente' }}{% endblock %}
+{% block contenido %}
+<section class="tarjeta angosta"><h1 style="margin-bottom:1rem">{{ 'Datos de ' ~ p.completo if p else 'Nuevo paciente' }}</h1>
+<form method="post" data-cuidar>{{ m.csrf() }}<input type="hidden" name="base" value="{{ base }}">
+  {% macro c(k, t, tipo='text', ex='') %}<label>{{ t }}<input name="{{ k }}" type="{{ tipo }}" value="{{ f.get(k, '') }}" autocomplete="off" {{ ex }}></label>{% endmacro %}
+  <div class="fila">{{ c('nombre', 'Nombre', ex='required') }}{{ c('apellido', 'Apellido', ex='required') }}</div>
+  <div class="fila">{{ c('cedula', 'Cédula', ex='inputmode=numeric') }}{{ c('nacimiento', 'Fecha de nacimiento', 'date', 'max=' ~ hoy) }}</div>
+  <div class="fila">{{ c('telefono', 'Teléfono', 'tel') }}{{ c('correo', 'Correo', 'email') }}</div>
+  {{ c('direccion', 'Dirección') }}{{ c('responsable', 'Responsable (si es menor de edad)') }}
+  <fieldset><legend>Contacto de emergencia</legend><div class="fila">{{ c('emergencia_nombre', 'Nombre') }}{{ c('emergencia_vinculo', 'Vínculo') }}{{ c('emergencia_telefono', 'Teléfono', 'tel') }}</div></fieldset>
+  {% if not p and puede('clinica') %}<fieldset><legend>Ficha médica</legend>
+    <label>Alergias<textarea name="alergias">{{ f.get('alergias', '') }}</textarea></label><label>Antecedentes médicos<textarea name="antecedentes">{{ f.get('antecedentes', '') }}</textarea></label><label>Medicamentos que toma<textarea name="medicamentos">{{ f.get('medicamentos', '') }}</textarea></label></fieldset>{% endif %}
+  <label>Notas <small>administrativas, las ve también recepción</small><textarea name="notas">{{ f.get('notas', '') }}</textarea></label>
+  <div class="acciones"><button class="boton">Guardar paciente</button>{% if not p %}<button class="boton claro" name="luego" value="cita">Guardar y agendar cita</button>{% endif %}<a href="{{ url_for('pacientes.ficha', pid=p.id) if p else url_for('pacientes.lista') }}">Cancelar</a></div>
+</form></section>
+{% endblock %}

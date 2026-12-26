@@ -1,0 +1,12 @@
+{% extends "base.html" %}{% block titulo %}Pacientes{% endblock %}
+{% block contenido %}
+<div class="encabezado"><h1>{{ 'Pacientes archivados' if archivados else 'Pacientes' }}</h1><a class="boton" href="{{ url_for('pacientes.nuevo') }}">Nuevo paciente</a></div>
+<form class="buscador" role="search"><input type="search" name="q" value="{{ q }}" placeholder="Nombre, cédula o teléfono" aria-label="Buscar paciente" {{ 'autofocus' if q }}>{% if archivados %}<input type="hidden" name="archivados" value="1">{% endif %}<button class="boton claro">Buscar</button></form>
+<section class="tarjeta">
+  {% if pacientes %}<ul class="lista">{% for p in pacientes %}<li><a class="grande" href="{{ url_for('pacientes.ficha', pid=p.id) }}"><span><strong>{{ p.apellido }}, {{ p.nombre }}</strong><br><span class="nota">{{ [p.nacimiento|edad, p.telefono]|select|join(' · ') }}</span></span><span class="nota num">{{ p.cedula }}</span></a></li>{% endfor %}</ul>
+  {% if total > pacientes|length %}<p class="nota">Se muestran {{ pacientes|length }} de {{ total }}. Buscá por nombre para acotar.</p>{% endif %}
+  {% elif q %}<p class="vacio">No hay pacientes que coincidan con «{{ q }}». <a href="{{ url_for('pacientes.nuevo') }}">Registrar uno nuevo</a></p>
+  {% else %}<p class="vacio">{{ 'No hay pacientes archivados.' if archivados else 'Todavía no hay pacientes. Registrá el primero con el botón de arriba.' }}</p>{% endif %}
+</section>
+<p class="nota"><a href="{{ url_for('pacientes.lista', archivados=None if archivados else 1) }}">{{ 'Ver pacientes activos' if archivados else 'Ver archivados' }}</a></p>
+{% endblock %}

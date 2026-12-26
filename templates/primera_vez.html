@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% block titulo %}Primera configuración{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>Primera configuración</h1><p>Se hace una sola vez, en esta computadora.</p></div></div>
+<section class="tarjeta">
+  <form method="post">{{ m.csrf() }}
+    <fieldset><legend>Consultorio</legend>
+      <label>Nombre<input name="consultorio" required value="{{ f.get('consultorio', cons.consultorio) }}"></label>
+      <div class="fila"><label>Dirección<input name="direccion" value="{{ f.get('direccion', '') }}"></label>
+      <label>Ciudad<input name="ciudad" value="{{ f.get('ciudad', '') }}"></label>
+      <label>Teléfono<input name="telefono" type="tel" value="{{ f.get('telefono', '') }}"></label></div>
+    </fieldset>
+    <fieldset><legend>Tu usuario (administrador)</legend>
+      <div class="fila"><label>Nombre completo <small>como sale en los documentos</small><input name="nombre" required value="{{ f.get('nombre', '') }}" placeholder="Dr./Dra. …"></label>
+      <label>Usuario <small>para entrar</small><input name="usuario" required autocapitalize="none" autocomplete="username" value="{{ f.get('usuario', '') }}"></label></div>
+      <div class="fila"><label>Contraseña <small>10 caracteres o más</small><input type="password" name="clave" required minlength="10" autocomplete="new-password"></label>
+      <label>Repetir contraseña<input type="password" name="repetir" required autocomplete="new-password"></label></div>
+      <label class="tilde"><input type="checkbox" name="atiende" value="1" {{ 'checked' if not f or f.get('atiende') }}> Atiendo pacientes (aparezco en la agenda y firmo documentos)</label>
+      <div class="fila"><label>N.º de registro profesional<input name="registro" value="{{ f.get('registro', '') }}"></label>
+      <label>Especialidad<input name="especialidad" value="{{ f.get('especialidad', '') }}" placeholder="Odontólogo/a"></label></div>
+    </fieldset>
+    <fieldset><legend>Clave de respaldo</legend>
+      <p class="aviso aviso-info"><strong>Anotala en papel y guardala fuera de esta PC.</strong> Es la única forma de abrir los respaldos si la computadora se rompe o se pierde. Nadie la puede recuperar.</p>
+      <div class="fila"><label>Clave de respaldo <small>distinta de tu contraseña</small><input type="password" name="respaldo" required minlength="10" autocomplete="off"></label>
+      <label>Repetir clave de respaldo<input type="password" name="respaldo_repetir" required autocomplete="off"></label></div>
+    </fieldset>
+    <button class="boton">Empezar a usar</button>
+  </form>
+</section>
+<details class="tarjeta"><summary>Ya usaba el programa: restaurar un respaldo</summary>
+  <form method="post" action="{{ url_for('restaurar_inicial') }}" enctype="multipart/form-data">{{ m.csrf() }}
+    <label>Archivo de respaldo (.odr)<input type="file" name="archivo" accept=".odr" required></label>
+    <label>Clave de respaldo<input type="password" name="clave" required autocomplete="off"></label>
+    <button class="boton claro">Restaurar</button>
+  </form>
+</details>
+{% endblock %}

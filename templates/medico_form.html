@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block titulo %}Ficha médica{% endblock %}
+{% block contenido %}
+<section class="tarjeta angosta"><h1 style="margin-bottom:1rem">Ficha médica de {{ p.completo }}</h1><form method="post" data-cuidar>{{ m.csrf() }}<input type="hidden" name="base" value="{{ base }}">
+  {% for k, t in MEDICOS.items() %}<label>{{ t }}<textarea name="{{ k }}">{{ f.get(k, '') }}</textarea></label>{% endfor %}
+  <div class="acciones"><button class="boton">Guardar ficha médica</button><a href="{{ url_for('pacientes.ficha', pid=p.id) }}">Cancelar</a></div></form></section>
+{% endblock %}

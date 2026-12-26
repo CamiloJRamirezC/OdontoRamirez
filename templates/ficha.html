@@ -1,0 +1,25 @@
+{% extends "base.html" %}{% block titulo %}{{ p.completo }}{% endblock %}
+{% block contenido %}{{ m.solapas(p, seccion) }}
+<div class="dos">
+  <section class="tarjeta"><div class="encabezado" style="margin-bottom:.6rem"><h2 style="margin:0">Datos personales</h2><a href="{{ url_for('pacientes.editar', pid=p.id) }}">Editar</a></div>
+    <dl class="datos">{% for k, t in PERSONALES.items() %}{% if p[k] and k not in ('nombre', 'apellido') %}<dt>{{ t }}</dt><dd>{{ p[k]|fecha if k == 'nacimiento' else p[k] }}</dd>{% endif %}{% endfor %}</dl></section>
+  <div>
+  {% if puede('clinica') %}<section class="tarjeta"><div class="encabezado" style="margin-bottom:.6rem"><h2 style="margin:0">Ficha médica</h2><a href="{{ url_for('pacientes.medico', pid=p.id) }}">Editar</a></div>
+    <dl class="datos">{% for k, t in MEDICOS.items() %}<dt>{{ t }}</dt><dd>{{ p.medico[k] or 'Sin datos' }}</dd>{% endfor %}</dl></section>{% endif %}
+  {% if cuenta and (cuenta.aceptado or cuenta.pagado) %}<section class="tarjeta"><h2>Cuenta</h2><p>{% if cuenta.saldo > 0 %}Debe <strong class="rojo-texto">{{ cuenta.saldo|gs }} Gs</strong>{% elif cuenta.saldo < 0 %}Tiene a favor <strong>{{ (-cuenta.saldo)|gs }} Gs</strong>{% else %}Está al día{% endif %}</p><a href="{{ url_for('caja.ver_cuenta', pid=p.id) }}">Ver presupuestos y pagos</a></section>{% endif %}
+  </div>
+</div>
+{% if puede('clinica') %}
+<section class="tarjeta" id="consultas"><h2>Historial de consultas</h2>
+  {% for c in consultas %}<article class="consulta {{ 'anulada' if c.anulada }}"><header><strong>{{ c.fecha|fecha }}</strong><span class="nota">{{ c.profesional }}</span>{% if c.anulada %}<span class="etiqueta e-anulado">Anulada</span>{% endif %}{% if c.editable %}<a href="{{ url_for('pacientes.consulta_editar', cid=c.id) }}">Corregir</a>{% endif %}</header>
+    <div class="cuerpo"><dl class="datos">{% for k, t in CONSULTA.items() %}{% if c.d[k] %}<dt>{{ t }}</dt><dd>{{ c.d[k]|fecha if k == 'control' else c.d[k] }}</dd>{% endif %}{% endfor %}</dl></div>
+    {% if not c.anulada and (c.usuario_id == yo.id or puede('admin')) %}{{ m.anular(url_for('pacientes.consulta_anular', cid=c.id)) }}{% endif %}</article>
+  {% else %}<p class="vacio">Sin consultas registradas. <a href="{{ url_for('pacientes.consulta_nueva', pid=p.id) }}">Registrar la primera</a></p>{% endfor %}</section>{% endif %}
+{% if citas %}<section class="tarjeta"><h2>Citas</h2><div class="tabla"><table class="apilar"><thead><tr><th>Fecha</th><th>Motivo</th><th>Profesional</th><th>Estado</th></tr></thead><tbody>{% for c in citas %}<tr><td data-l="Fecha"><a href="{{ url_for('agenda.editar', cid=c.id) }}">{{ c.inicio|fecha_hora }}</a></td><td data-l="Motivo">{{ c.motivo }}</td><td data-l="Profesional">{{ c.profesional }}</td><td data-l="Estado"><span class="etiqueta e-{{ c.estado }}">{{ ESTADOS_CITA[c.estado] }}</span></td></tr>{% endfor %}</tbody></table></div></section>{% endif %}
+<div class="dos">
+{% if puede('clinica') %}<details class="tarjeta"><summary>Exportar historia clínica en PDF</summary><p class="nota">Sale completa y protegida: para abrirla hay que escribir esta contraseña. Pasásela al paciente por otro medio.</p>
+  <form method="post" action="{{ url_for('documentos.ficha_pdf', pid=p.id) }}">{{ m.csrf() }}<label>Contraseña del archivo <small>8 caracteres o más</small><input name="clave" required minlength="8" autocomplete="off"></label><button type="submit" class="boton claro" formtarget="_blank">Exportar PDF</button></form></details>{% endif %}
+<details class="tarjeta"><summary>{{ 'Archivar paciente' if p.activo else 'Reactivar paciente' }}</summary><p class="nota">{{ 'Deja de aparecer en las búsquedas. Su historia se conserva y se puede reactivar.' if p.activo else 'Vuelve a aparecer en las búsquedas.' }}</p>
+  <form method="post" action="{{ url_for('pacientes.archivar', pid=p.id) }}">{{ m.csrf() }}<button class="boton claro">{{ 'Archivar' if p.activo else 'Reactivar' }}</button></form></details>
+</div>
+{% endblock %}

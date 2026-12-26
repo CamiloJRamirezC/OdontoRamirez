@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block titulo %}Consulta{% endblock %}
+{% block contenido %}
+<div class="encabezado"><div><h1>{{ 'Corregir consulta' if c else 'Registrar consulta' }}</h1><p>{{ p.completo }}{% if p.nacimiento %} · {{ p.nacimiento|edad }}{% endif %}</p></div></div>
+{% if p.medico.alergias or p.medico.antecedentes or p.medico.medicamentos %}<div class="alerta-medica">{% for k, t in (('alergias', 'Alergias'), ('antecedentes', 'Antecedentes'), ('medicamentos', 'Medicamentos')) %}{% if p.medico[k] %}<div><strong>{{ t }}:</strong> {{ p.medico[k] }}</div>{% endif %}{% endfor %}</div>{% endif %}
+<section class="tarjeta angosta"><form method="post" data-cuidar>{{ m.csrf() }}{% if cita %}<input type="hidden" name="cita" value="{{ cita }}">{% endif %}
+  {% if not c %}<label>Fecha<input type="date" name="fecha" value="{{ f.get('fecha') or hoy }}" max="{{ hoy }}" style="max-width:12rem"></label>{% endif %}
+  {% for k, t in CONSULTA.items() %}{% if k != 'control' %}<label>{{ t }}<textarea name="{{ k }}">{{ f.get(k) or '' }}</textarea></label>{% endif %}{% endfor %}
+  <label>Próximo control<input type="date" name="control" value="{{ f.get('control') or '' }}" style="max-width:12rem"></label>
+  <div class="acciones"><button class="boton">Guardar consulta</button><a href="{{ url_for('pacientes.ficha', pid=p.id) }}">Cancelar</a></div></form></section>
+{% endblock %}
